@@ -15,6 +15,14 @@ export function sanitizeSnapshotName(name: string): string {
   return name.replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'snapshot';
 }
 
+/** The name a snapshot is stored under. Rejects names that would otherwise fall back to "snapshot". */
+export function resolveSnapshotName(name: string): string {
+  if (!/[A-Za-z0-9]/.test(name)) {
+    throw new Error(`Snapshot name "${name}" needs at least one letter or digit.`);
+  }
+  return sanitizeSnapshotName(name);
+}
+
 export function getSnapshotDir(projectRoot: string): string {
   return path.join(projectRoot, SNAPSHOT_DIR_NAME, SNAPSHOTS_SUBDIR);
 }
@@ -97,7 +105,7 @@ export async function listSnapshots(projectRoot: string): Promise<SnapshotMeta[]
 
 
 export async function deleteSnapshot(projectRoot: string, name: string): Promise<void> {
-  const safeName = sanitizeSnapshotName(name) || 'snapshot';
+  const safeName = resolveSnapshotName(name);
   const snapshotDir = getSnapshotDir(projectRoot);
   const snapshotPath = path.join(snapshotDir, safeName);
 
@@ -111,7 +119,7 @@ export async function deleteSnapshot(projectRoot: string, name: string): Promise
 }
 
 export async function getSnapshotConfig(projectRoot: string, name: string): Promise<string> {
-  const safeName = sanitizeSnapshotName(name) || 'snapshot';
+  const safeName = resolveSnapshotName(name);
   const snapshotDir = getSnapshotDir(projectRoot);
   const configPath = path.join(snapshotDir, safeName, SNAPSHOT_CONFIG_FILENAME);
 
