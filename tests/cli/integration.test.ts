@@ -182,6 +182,37 @@ describe('CLI integration', () => {
     }
   });
 
+  describe('snapshot recovery from a nested package', () => {
+    const config = 'name: workspace\n';
+    let root: string;
+    let pkg: string;
+
+    beforeEach(() => {
+      root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'devkit-recovery-'));
+      pkg = path.join(root, 'packages', 'web');
+      fs.ensureDirSync(pkg);
+      fs.writeJsonSync(path.join(root, 'package.json'), {});
+      fs.writeJsonSync(path.join(pkg, 'package.json'), {});
+      fs.writeFileSync(path.join(root, '.dev-env.yml'), config);
+      runCli(['snapshot', 'create', 'workspace-backup'], root);
+      fs.unlinkSync(path.join(root, '.dev-env.yml'));
+    });
+
+    afterEach(() => fs.removeSync(root));
+
+    it('lists the workspace backup and restores the missing config in the workspace root', () => {
+      expect(runCli(['snapshot', 'list'], pkg)).toContain('workspace-backup');
+      runCli(['snapshot', 'restore', 'workspace-backup'], pkg);
+      expect(fs.readFileSync(path.join(root, '.dev-env.yml'), 'utf8')).toBe(config);
+      expect(fs.pathExistsSync(path.join(pkg, '.dev-env.yml'))).toBe(false);
+    });
+
+    it('does not reach past a nested package with its own config', () => {
+      fs.writeFileSync(path.join(pkg, '.dev-env.yml'), 'name: nested\n');
+      expect(runCli(['snapshot', 'list'], pkg)).toContain('No snapshots found');
+    });
+  });
+
   it('share export writes sanitized config to dev-env.shared.yml', () => {
     const os = require('os');
     const tempDir = path.join(os.tmpdir(), `devkit-e2e-share-export-${Date.now()}`);

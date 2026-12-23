@@ -268,14 +268,16 @@ function* ancestors(start: string): Generator<string> {
 /**
  * Find the project root for a command run from `startPath`.
  *
- * An existing `.dev-env.yml` anywhere up the tree wins, so in a monorepo a sub-package's own
- * `package.json` does not hide the repo-level config. Only when no config exists in any ancestor
- * does the nearest project marker (package.json, requirements.txt, ...) decide, which is where
- * `envkit init` will create one.
+ * The nearest config or command-specific root marker wins over a package.json, so
+ * a sub-package does not hide a workspace config. Without either, the nearest
+ * project marker decides where commands such as `envkit init` operate.
  */
-export async function findProjectRoot(startPath: string = process.cwd()): Promise<string> {
+export async function findProjectRoot(
+  startPath: string = process.cwd(),
+  additionalRootMarker?: (dir: string) => Promise<boolean>
+): Promise<string> {
   for (const dir of ancestors(startPath)) {
-    if (await fileExists(path.join(dir, '.dev-env.yml'))) {
+    if ((await fileExists(path.join(dir, '.dev-env.yml'))) || (await additionalRootMarker?.(dir))) {
       return dir;
     }
   }

@@ -1,3 +1,4 @@
+import { stat } from 'fs/promises';
 import * as path from 'path';
 import prompts from 'prompts';
 import { findProjectRoot, loadConfigOrPromptInit } from '../core/config/loader';
@@ -5,6 +6,7 @@ import {
   createSnapshot,
   listSnapshots,
   getSnapshotConfig,
+  getSnapshotDir,
   deleteSnapshot,
   sanitizeSnapshotName,
   snapshotExists,
@@ -55,8 +57,20 @@ export async function runSnapshotCreate(name?: string, options: SnapshotCreateOp
   logger.success(`Snapshot "${meta.name}" created at ${meta.createdAt}`);
 }
 
+// Recover at the nearest workspace with a config or an existing snapshot store,
+// even if a nested package.json is closer than the missing workspace config.
+function findRecoveryRoot(): Promise<string> {
+  return findProjectRoot(process.cwd(), async (dir) => {
+    const store = await stat(getSnapshotDir(dir)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return undefined;
+      throw error;
+    });
+    return store?.isDirectory() ?? false;
+  });
+}
+
 export async function runSnapshotList(): Promise<void> {
-  const projectRoot = await findProjectRoot(process.cwd());
+  const projectRoot = await findRecoveryRoot();
   const snapshots = await listSnapshots(projectRoot);
 
   if (snapshots.length === 0) {
@@ -79,7 +93,7 @@ export async function runSnapshotRestore(name: string, options: SnapshotRestoreO
     throw new Error('Snapshot name is required. List snapshots with: envkit snapshot list');
   }
 
-  const projectRoot = await findProjectRoot(process.cwd());
+  const projectRoot = await findRecoveryRoot();
   // Resolve the snapshot first so we fail before touching the current config.
   const configYaml = await getSnapshotConfig(projectRoot, name.trim());
 
