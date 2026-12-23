@@ -268,17 +268,21 @@ function* ancestors(start: string): Generator<string> {
 /**
  * Find the project root for a command run from `startPath`.
  *
- * The nearest config or command-specific root marker wins over a package.json, so
- * a sub-package does not hide a workspace config. Without either, the nearest
- * project marker decides where commands such as `envkit init` operate.
+ * A surviving config always wins. If none exists, commands may supply a
+ * recovery marker that takes priority over ordinary project markers, so a
+ * nested package.json doesn't hide a workspace's backups.
  */
 export async function findProjectRoot(
   startPath: string = process.cwd(),
-  additionalRootMarker?: (dir: string) => Promise<boolean>
+  recoveryRootMarker?: (dir: string) => Promise<boolean>
 ): Promise<string> {
   for (const dir of ancestors(startPath)) {
-    if ((await fileExists(path.join(dir, '.dev-env.yml'))) || (await additionalRootMarker?.(dir))) {
-      return dir;
+    if (await fileExists(path.join(dir, '.dev-env.yml'))) return dir;
+  }
+
+  if (recoveryRootMarker) {
+    for (const dir of ancestors(startPath)) {
+      if (await recoveryRootMarker(dir)) return dir;
     }
   }
 

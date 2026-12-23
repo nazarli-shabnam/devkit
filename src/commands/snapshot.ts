@@ -1,4 +1,4 @@
-import { stat } from 'fs/promises';
+import { readdir } from 'fs/promises';
 import * as path from 'path';
 import prompts from 'prompts';
 import { findProjectRoot, loadConfigOrPromptInit } from '../core/config/loader';
@@ -57,15 +57,18 @@ export async function runSnapshotCreate(name?: string, options: SnapshotCreateOp
   logger.success(`Snapshot "${meta.name}" created at ${meta.createdAt}`);
 }
 
-// Recover at the nearest workspace with a config or an existing snapshot store,
-// even if a nested package.json is closer than the missing workspace config.
+// When there is no surviving config, a snapshot store takes precedence over
+// a nested package.json. Removing the final backup can leave an empty store.
 function findRecoveryRoot(): Promise<string> {
   return findProjectRoot(process.cwd(), async (dir) => {
-    const store = await stat(getSnapshotDir(dir)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return undefined;
+    try {
+      const entries = await readdir(getSnapshotDir(dir), { withFileTypes: true });
+      return entries.some((entry) => entry.isDirectory());
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT' || code === 'ENOTDIR') return false;
       throw error;
-    });
-    return store?.isDirectory() ?? false;
+    }
   });
 }
 
@@ -137,7 +140,7 @@ export async function runSnapshotDelete(name: string): Promise<void> {
     throw new Error('Snapshot name is required. List snapshots with: envkit snapshot list');
   }
 
-  const projectRoot = await findProjectRoot(process.cwd());
+  const projectRoot = await findRecoveryRoot();
   await deleteSnapshot(projectRoot, name.trim());
 
   logger.success(`Deleted snapshot "${name.trim()}".`);

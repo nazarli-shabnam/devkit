@@ -207,6 +207,36 @@ describe('CLI integration', () => {
       expect(fs.pathExistsSync(path.join(pkg, '.dev-env.yml'))).toBe(false);
     });
 
+    it('deletes from the same recovery store that list displays', () => {
+      expect(runCli(['snapshot', 'list'], pkg)).toContain('workspace-backup');
+      runCli(['snapshot', 'delete', 'workspace-backup'], pkg);
+      expect(runCli(['snapshot', 'list'], root)).toContain('No snapshots found');
+    });
+
+    it('ignores a leftover empty package store during workspace recovery', () => {
+      fs.ensureDirSync(path.join(pkg, '.devkit', 'snapshots'));
+      expect(runCli(['snapshot', 'list'], pkg)).toContain('workspace-backup');
+    });
+
+    it('keeps a configured workspace active despite a nearer unconfigured store', () => {
+      fs.writeFileSync(path.join(pkg, '.dev-env.yml'), 'name: nested\n');
+      runCli(['snapshot', 'create', 'workspace-backup'], pkg);
+      runCli(['snapshot', 'create', 'nested-only'], pkg);
+      fs.unlinkSync(path.join(pkg, '.dev-env.yml'));
+      fs.writeFileSync(path.join(root, '.dev-env.yml'), 'name: changed-workspace\n');
+
+      const listed = runCli(['snapshot', 'list'], pkg);
+      expect(listed).toContain('workspace-backup');
+      expect(listed).not.toContain('nested-only');
+      runCli(['snapshot', 'restore', 'workspace-backup', '--yes'], pkg);
+      expect(fs.readFileSync(path.join(root, '.dev-env.yml'), 'utf8')).toBe(config);
+      expect(fs.pathExistsSync(path.join(pkg, '.dev-env.yml'))).toBe(false);
+      runCli(['snapshot', 'delete', 'workspace-backup'], pkg);
+      const relativeBackup = path.join('.devkit', 'snapshots', 'workspace-backup', 'dev-env.yml');
+      expect(fs.pathExistsSync(path.join(root, relativeBackup))).toBe(false);
+      expect(fs.readFileSync(path.join(pkg, relativeBackup), 'utf8')).toBe('name: nested\n');
+    });
+
     it('does not reach past a nested package with its own config', () => {
       fs.writeFileSync(path.join(pkg, '.dev-env.yml'), 'name: nested\n');
       expect(runCli(['snapshot', 'list'], pkg)).toContain('No snapshots found');
