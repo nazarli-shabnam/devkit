@@ -25,6 +25,10 @@ export interface ComposeService {
   healthcheck?: string;
   /** Container data directory to persist in a named volume (databases only) */
   dataDir?: string;
+  /** Type from the config (`postgresql`, `rabbitmq`, ...), used to match `health_checks` entries */
+  type: string;
+  /** Name as written in the config, when it has one (`name` may be a cleaned-up version of it) */
+  configName?: string;
   /** `volume:path` mounts, set at render time */
   volumes?: string[];
 }
@@ -93,6 +97,31 @@ function renderHealthcheckFragment(test: string[], hc?: HealthCheck): string {
 }
 
 /**
+ * Give every service its healthcheck. An entry that names the service wins; an entry that names no
+ * service at all applies to every service of its type that is not named by another entry.
+ */
+function assignHealthchecks(services: ComposeService[], healthChecks: HealthCheck[]): void {
+  const namesOf = (s: ComposeService): (string | undefined)[] => [s.name, s.configName];
+  const serviceNames = new Set(services.flatMap(namesOf));
+  const unused = new Set(healthChecks);
+
+  for (const s of services) {
+    const matched =
+      healthChecks.find((h) => namesOf(s).includes(h.name)) ??
+      healthChecks.find((h) => h.type === s.type && !serviceNames.has(h.name));
+    if (matched) unused.delete(matched);
+    s.healthcheck = buildHealthcheckForService(s.type, matched, s.dataDir !== undefined);
+  }
+
+  for (const h of unused) {
+    logger.warn(
+      `Health check "${h.name}" (${h.type}) is not used by any service in the compose file. ` +
+        `Service names: ${services.map((s) => s.name).join(', ') || 'none'}.`
+    );
+  }
+}
+
+/**
  * Build a healthcheck YAML fragment (indented) for a service.
  * Resolution order:
  *   1. A matching `health_checks` entry that specifies a raw `test` command (any service, incl. generic ones).
@@ -106,15 +135,10 @@ function renderHealthcheckFragment(test: string[], hc?: HealthCheck): string {
  * a healthcheck they explicitly declared via `health_checks`.
  */
 function buildHealthcheckForService(
-  serviceName: string,
   serviceType: string,
-  healthChecks: HealthCheck[] | undefined,
+  matched: HealthCheck | undefined,
   allowTypeDefault: boolean
 ): string | undefined {
-  const matched = healthChecks?.find(
-    (h) => h.name === serviceName || h.type === serviceType
-  );
-
   if (matched?.test) {
     // Compose interpolates `${...}` in the file on the host; `$$` makes the container's own
     // shell see a literal `$` (so `$${POSTGRES_USER}` in the config expands inside the container).
@@ -144,7 +168,6 @@ export function toServiceName(raw: string): string {
 function databaseToComposeService(
   db: Database,
   index: number,
-  healthChecks: HealthCheck[] | undefined,
   written?: { user?: unknown; password?: unknown }
 ): ComposeService | null {
   const image = DB_IMAGES[db.type];
@@ -189,8 +212,6 @@ function databaseToComposeService(
     if (passwordRef !== undefined && passwordKeys.includes(key)) composeEnv[key] = passwordRef;
   }
 
-  const healthcheck = buildHealthcheckForService(db.name ?? name, db.type, healthChecks, true);
-
   return {
     name,
     image,
@@ -198,8 +219,9 @@ function databaseToComposeService(
     ports,
     env,
     composeEnv,
-    healthcheck,
     dataDir: DB_DATA_DIRS[db.type],
+    type: db.type,
+    configName: db.name,
   };
 }
 
@@ -212,23 +234,18 @@ function rabbitmqManagementVersion(version: string | undefined): string {
   return version.includes('management') ? version : `${version}-management`;
 }
 
-function serviceToComposeService(
-  svc: Service,
-  index: number,
-  healthChecks: HealthCheck[] | undefined
-): ComposeService {
+function serviceToComposeService(svc: Service, index: number): ComposeService {
   const name = toServiceName(`${svc.type}_${index + 1}`.replace(/-/g, '_'));
   const ports: string[] = [];
   if (svc.port) ports.push(`${svc.port}:${svc.port}`);
   if (svc.management_port) ports.push(`${svc.management_port}:${svc.management_port}`);
-  const healthcheck = buildHealthcheckForService(name, svc.type, healthChecks, false);
   return {
     name,
     image: svc.type,
     version: svc.type === 'rabbitmq' && svc.management_port ? rabbitmqManagementVersion(svc.version) : svc.version,
     ports,
     env: {},
-    healthcheck,
+    type: svc.type,
   };
 }
 
@@ -264,12 +281,10 @@ export function generateComposeContent(config: DevEnvConfig, templatesDir: strin
     return candidate;
   }
 
-  const healthChecks = config.health_checks;
-
   const skipped: string[] = [];
   config.databases?.forEach((db, i) => {
     const writtenDb = Array.isArray(writtenDatabases) ? (writtenDatabases[i] as { user?: unknown; password?: unknown } | undefined) : undefined;
-    const s = databaseToComposeService(db, i, healthChecks, writtenDb);
+    const s = databaseToComposeService(db, i, writtenDb);
     if (s) {
       s.name = deduplicateName(s.name);
       services.push(s);
@@ -286,10 +301,13 @@ export function generateComposeContent(config: DevEnvConfig, templatesDir: strin
   }
 
   config.services?.forEach((svc, i) => {
-    const s = serviceToComposeService(svc, i, healthChecks);
+    const s = serviceToComposeService(svc, i);
     s.name = deduplicateName(s.name);
     services.push(s);
   });
+
+  // After de-duplication, so entries can use the final service names.
+  assignHealthchecks(services, config.health_checks ?? []);
 
   // Named volumes keep database data across `docker compose down`/`up` (opt out: docker.persist_data: false).
   const volumeNames: string[] = [];

@@ -1,4 +1,5 @@
 import * as path from 'path';
+import * as yaml from 'js-yaml';
 import { generateComposeContent } from '../../../src/core/docker/compose-generator';
 import type { DevEnvConfig } from '../../../src/types/config';
 import { logger } from '../../../src/utils/logger';
@@ -104,6 +105,73 @@ describe('compose-generator', () => {
       const content = generateComposeContent(config, templatesDir);
       expect(Object.keys(require('js-yaml').load(content).services)).toContain('redis_1');
       expect(content).not.toContain('healthcheck:');
+    });
+
+    describe('matching health_checks entries', () => {
+      const pg = (name?: string) => ({ type: 'postgresql' as const, name });
+      const generate = (config: Partial<DevEnvConfig>) =>
+        (yaml.load(generateComposeContent({ name: 'app', ...config } as DevEnvConfig, templatesDir)) as {
+          services: Record<string, { healthcheck?: { test: string[]; interval: string; retries: number } }>;
+        }).services;
+      let warn: jest.SpyInstance;
+      beforeEach(() => {
+        warn = jest.spyOn(logger, 'warn').mockImplementation();
+      });
+      afterEach(() => warn.mockRestore());
+      const unusedWarnings = () => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('Health check'));
+
+      it('gives each database the entry that names it, not the first one of its type', () => {
+        const services = generate({
+          databases: [pg('main'), pg('analytics')],
+          health_checks: [
+            { name: 'main', type: 'postgresql', test: 'pg_isready -d main', interval: '1s', retries: 1 },
+            { name: 'analytics', type: 'postgresql', test: 'pg_isready -d analytics', interval: '2s', retries: 2 },
+          ],
+        });
+        expect(services.main.healthcheck).toMatchObject({ test: ['CMD-SHELL', 'pg_isready -d main'], interval: '1s', retries: 1 });
+        expect(services.analytics.healthcheck).toMatchObject({ test: ['CMD-SHELL', 'pg_isready -d analytics'], interval: '2s', retries: 2 });
+        expect(unusedWarnings()).toEqual([]);
+      });
+
+      it('does not hand an entry that names one service to another service of the same type', () => {
+        const services = generate({
+          databases: [pg('main'), pg('analytics')],
+          health_checks: [{ name: 'analytics', type: 'postgresql', test: 'pg_isready -d analytics' }],
+        });
+        expect(services.main.healthcheck?.test).toEqual(['CMD-SHELL', 'pg_isready']);
+        expect(services.analytics.healthcheck?.test).toEqual(['CMD-SHELL', 'pg_isready -d analytics']);
+      });
+
+      it('still falls back to the type when the entry names no service', () => {
+        const services = generate({
+          databases: [pg('main'), pg('analytics')],
+          health_checks: [
+            { name: 'main', type: 'postgresql', interval: '1s' },
+            { name: 'any-postgres', type: 'postgresql', interval: '30s' },
+          ],
+        });
+        expect(services.main.healthcheck?.interval).toBe('1s');
+        expect(services.analytics.healthcheck?.interval).toBe('30s');
+        expect(unusedWarnings()).toEqual([]);
+      });
+
+      it('accepts the generated service name, including renamed duplicates', () => {
+        const services = generate({
+          databases: [pg('my db'), pg('dup'), pg('dup')],
+          health_checks: [
+            { name: 'my_db', type: 'postgresql', interval: '1s' },
+            { name: 'dup_2', type: 'postgresql', interval: '2s' },
+          ],
+        });
+        expect(services.my_db.healthcheck?.interval).toBe('1s');
+        expect(services.dup.healthcheck?.interval).toBe('10s');
+        expect(services.dup_2.healthcheck?.interval).toBe('2s');
+      });
+
+      it('warns about an entry that no service uses', () => {
+        generate({ databases: [pg('main')], health_checks: [{ name: 'cache', type: 'redis' }] });
+        expect(unusedWarnings()).toEqual([expect.stringMatching(/"cache" \(redis\).*main/)]);
+      });
     });
 
     it('includes custom service with port and management_port', () => {
