@@ -17,13 +17,14 @@ This gives you the `envkit` command (also available as `dev-env-kit`). If your s
 ## Quick start
 
 ```bash
-envkit init               # answer a few questions to create .dev-env.yml
+envkit init               # answer a few questions to create .dev-env.yml (accept the .env.example offer if shown)
+cp .env.example .env      # then fill in DB_USER and DB_PASSWORD (skip if init created no .env.example)
 envkit generate           # create docker-compose.yml from your config
-docker compose up -d      # start the databases and services
+docker compose up -d --wait   # start the databases and services and wait until they accept connections
 envkit setup              # install dependencies + run migrations/seeds
 ```
 
-The order matters: migrations and seeds talk to your databases, so the containers must be running before `envkit setup`. If your databases are not run through Docker (or are already running), you can skip the middle two steps.
+The order matters: migrations and seeds talk to your databases, so the containers must be running and accepting connections before `envkit setup` (that's what `--wait` ensures). If your databases are not run through Docker (or are already running), you can skip the middle two steps.
 
 Run any command from your project root or any subfolder — envkit finds the project automatically.
 
