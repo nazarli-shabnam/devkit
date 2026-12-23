@@ -232,6 +232,11 @@ function serviceToComposeService(
   };
 }
 
+/** Does anything in the config run as a container? (SQLite databases are plain files.) */
+export function hasComposeServices(config: DevEnvConfig): boolean {
+  return !!config.services?.length || !!config.databases?.some((db) => DB_IMAGES[db.type]);
+}
+
 function loadComposeTemplate(templatesDir: string): string {
   const templatePath = path.join(templatesDir, 'docker-compose.hbs');
   try {
