@@ -17,6 +17,10 @@ const countField = () => z.preprocess(numericString, z.number().int().min(0));
  */
 const versionField = () => z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string());
 
+/** A section with nothing under it (`services:` followed only by comments) is `null` in YAML; treat it as left out. */
+const emptyAsMissing = (v: unknown): unknown => (v === null ? undefined : v);
+const section = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(emptyAsMissing, schema);
+
 export const DependencySchema = z.object({
   type: z.enum(['npm', 'yarn', 'pnpm', 'pip', 'pipenv', 'poetry', 'cargo', 'go', 'custom']),
   command: z.string(),
@@ -97,13 +101,13 @@ export type DockerConfig = z.infer<typeof DockerConfigSchema>;
 export const DevEnvConfigSchema = z.object({
   name: z.string(),
   version: versionField().optional(),
-  dependencies: z.array(DependencySchema).optional().default([]),
-  databases: z.array(DatabaseSchema).optional().default([]),
-  services: z.array(ServiceSchema).optional().default([]),
-  env: z.record(z.string()).optional().default({}),
-  health_checks: z.array(HealthCheckSchema).optional().default([]),
-  snapshot: SnapshotConfigSchema.optional(),
-  docker: DockerConfigSchema.optional(),
+  dependencies: section(z.array(DependencySchema).optional().default([])),
+  databases: section(z.array(DatabaseSchema).optional().default([])),
+  services: section(z.array(ServiceSchema).optional().default([])),
+  env: section(z.record(z.string()).optional().default({})),
+  health_checks: section(z.array(HealthCheckSchema).optional().default([])),
+  snapshot: section(SnapshotConfigSchema.optional()),
+  docker: section(DockerConfigSchema.optional()),
 });
 
 export type DevEnvConfig = z.infer<typeof DevEnvConfigSchema>;
