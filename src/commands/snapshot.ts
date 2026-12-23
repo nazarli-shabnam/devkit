@@ -1,3 +1,4 @@
+import { readdir } from 'fs/promises';
 import * as path from 'path';
 import prompts from 'prompts';
 import { findProjectRoot, loadConfigOrPromptInit } from '../core/config/loader';
@@ -5,6 +6,7 @@ import {
   createSnapshot,
   listSnapshots,
   getSnapshotConfig,
+  getSnapshotDir,
   deleteSnapshot,
   sanitizeSnapshotName,
   snapshotExists,
@@ -55,8 +57,23 @@ export async function runSnapshotCreate(name?: string, options: SnapshotCreateOp
   logger.success(`Snapshot "${meta.name}" created at ${meta.createdAt}`);
 }
 
+// When there is no surviving config, a snapshot store takes precedence over
+// a nested package.json. Removing the final backup can leave an empty store.
+function findRecoveryRoot(): Promise<string> {
+  return findProjectRoot(process.cwd(), async (dir) => {
+    try {
+      const entries = await readdir(getSnapshotDir(dir), { withFileTypes: true });
+      return entries.some((entry) => entry.isDirectory());
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT' || code === 'ENOTDIR') return false;
+      throw error;
+    }
+  });
+}
+
 export async function runSnapshotList(): Promise<void> {
-  const projectRoot = await findProjectRoot(process.cwd());
+  const projectRoot = await findRecoveryRoot();
   const snapshots = await listSnapshots(projectRoot);
 
   if (snapshots.length === 0) {
@@ -79,7 +96,7 @@ export async function runSnapshotRestore(name: string, options: SnapshotRestoreO
     throw new Error('Snapshot name is required. List snapshots with: envkit snapshot list');
   }
 
-  const projectRoot = await findProjectRoot(process.cwd());
+  const projectRoot = await findRecoveryRoot();
   // Resolve the snapshot first so we fail before touching the current config.
   const configYaml = await getSnapshotConfig(projectRoot, name.trim());
 
@@ -123,7 +140,7 @@ export async function runSnapshotDelete(name: string): Promise<void> {
     throw new Error('Snapshot name is required. List snapshots with: envkit snapshot list');
   }
 
-  const projectRoot = await findProjectRoot(process.cwd());
+  const projectRoot = await findRecoveryRoot();
   await deleteSnapshot(projectRoot, name.trim());
 
   logger.success(`Deleted snapshot "${name.trim()}".`);
