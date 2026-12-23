@@ -296,6 +296,16 @@ describe('compose-generator', () => {
       it('does not double-append when the version already names management', () => {
         expect(imageFor({ type: 'rabbitmq', version: '3-management', management_port: 15672 })).toBe('rabbitmq:3-management');
       });
+      it.each([
+        ['latest', 'management'],
+        ['3.13', '3.13-management'],
+        ['3.13-alpine', '3.13-management-alpine'],
+        ['alpine', 'management-alpine'],
+        ['management', 'management'],
+        ['3.13-management-alpine', '3.13-management-alpine'],
+      ])('turns version "%s" into the existing tag "%s"', (version, tag) => {
+        expect(imageFor({ type: 'rabbitmq', version, management_port: 15672 })).toBe(`rabbitmq:${tag}`);
+      });
       it('leaves the plain tag when there is no management_port', () => {
         expect(imageFor({ type: 'rabbitmq', version: '3.12', port: 5672 })).toBe('rabbitmq:3.12');
       });

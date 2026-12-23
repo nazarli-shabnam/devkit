@@ -205,11 +205,14 @@ function databaseToComposeService(
 
 /**
  * The RabbitMQ management UI only ships in the `-management` image variants, so a
- * published `management_port` would otherwise serve nothing. Pick the matching tag.
+ * published `management_port` would otherwise serve nothing. Pick the matching tag:
+ * `management` for the latest release, and `-management` goes before an `-alpine` suffix.
  */
 function rabbitmqManagementVersion(version: string | undefined): string {
-  if (!version) return 'management';
-  return version.includes('management') ? version : `${version}-management`;
+  if (!version || version === 'latest') return 'management';
+  if (version.includes('management')) return version;
+  if (version === 'alpine') return 'management-alpine';
+  return version.endsWith('-alpine') ? version.replace(/-alpine$/, '-management-alpine') : `${version}-management`;
 }
 
 function serviceToComposeService(
