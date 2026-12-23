@@ -6,7 +6,7 @@ import {
   listSnapshots,
   getSnapshotConfig,
   deleteSnapshot,
-  sanitizeSnapshotName,
+  resolveSnapshotName,
   snapshotExists,
   uniqueSnapshotName,
   reserveSnapshotName,
@@ -36,10 +36,7 @@ export async function runSnapshotCreate(name?: string, options: SnapshotCreateOp
   // Unnamed snapshots get a timestamp name; two within the same second must not collide.
   let snapshotName = await uniqueSnapshotName(projectRoot, `snapshot-${timestamp()}`);
   if (requested) {
-    if (!/[A-Za-z0-9]/.test(requested)) {
-      throw new Error(`Snapshot name "${requested}" needs at least one letter or digit.`);
-    }
-    snapshotName = sanitizeSnapshotName(requested);
+    snapshotName = resolveSnapshotName(requested);
     if (snapshotName !== requested) {
       logger.info(`Snapshot name "${requested}" is stored as "${snapshotName}" (only letters, digits, "-" and "_" are kept).`);
     }
@@ -115,7 +112,7 @@ export async function runSnapshotRestore(name: string, options: SnapshotRestoreO
 
   await writeFile(configPath, configYaml);
 
-  logger.success(`Restored snapshot "${name.trim()}" to .dev-env.yml`);
+  logger.success(`Restored snapshot "${resolveSnapshotName(name.trim())}" to .dev-env.yml`);
 }
 
 export async function runSnapshotDelete(name: string): Promise<void> {
@@ -126,5 +123,5 @@ export async function runSnapshotDelete(name: string): Promise<void> {
   const projectRoot = await findProjectRoot(process.cwd());
   await deleteSnapshot(projectRoot, name.trim());
 
-  logger.success(`Deleted snapshot "${name.trim()}".`);
+  logger.success(`Deleted snapshot "${resolveSnapshotName(name.trim())}".`);
 }

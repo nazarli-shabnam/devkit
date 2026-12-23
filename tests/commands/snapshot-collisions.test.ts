@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs-extra';
-import { runSnapshotCreate, runSnapshotRestore } from '../../src/commands/snapshot';
+import { runSnapshotCreate, runSnapshotDelete, runSnapshotRestore } from '../../src/commands/snapshot';
 import { listSnapshots, snapshotExists, uniqueSnapshotName, createSnapshot } from '../../src/core/snapshot/storage';
 import { logger } from '../../src/utils/logger';
 
@@ -54,6 +54,27 @@ describe('snapshot create: no silent overwrite, no silent renames', () => {
     await expect(runSnapshotCreate('日本語')).rejects.toThrow(/at least one letter or digit/);
     await expect(runSnapshotCreate('***')).rejects.toThrow(/at least one letter or digit/);
     expect(await listSnapshots(root)).toHaveLength(0);
+  });
+
+  it.each(['...', '***', '日本語', '___'])('delete and restore reject "%s" and change nothing', async (name) => {
+    await runSnapshotCreate('snapshot');
+    await writeConfig('name: v2\n');
+
+    await expect(runSnapshotDelete(name)).rejects.toThrow(/at least one letter or digit/);
+    await expect(runSnapshotRestore(name, { yes: true })).rejects.toThrow(/at least one letter or digit/);
+
+    // Still there, no pre-restore backup was made, and the current config is untouched.
+    expect((await listSnapshots(root)).map((s) => s.name)).toEqual(['snapshot']);
+    expect(await saved('snapshot')).toContain('name: v1');
+    expect(await fs.readFile(path.join(root, '.dev-env.yml'), 'utf-8')).toBe('name: v2\n');
+  });
+
+  it('delete and restore report the name of the snapshot they acted on', async () => {
+    await runSnapshotCreate('rel.v1');
+    await runSnapshotRestore('rel.v1', { yes: true });
+    expect(logger.success).toHaveBeenCalledWith('Restored snapshot "rel-v1" to .dev-env.yml');
+    await runSnapshotDelete('rel.v1');
+    expect(logger.success).toHaveBeenCalledWith('Deleted snapshot "rel-v1".');
   });
 
   it('two unnamed snapshots in the same second both succeed', async () => {
