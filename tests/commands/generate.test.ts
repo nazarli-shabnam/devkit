@@ -156,6 +156,38 @@ describe('generate command', () => {
     expect(await fs.pathExists(path.join(tempDir, 'docker-compose.yml'))).toBe(false);
   });
 
+  describe('when nothing in the config runs in a container', () => {
+    const cases: [string, string, RegExp][] = [
+      ['only dependencies', 'dependencies:\n  - type: npm\n    command: npm i\n', /no databases or services/],
+      ['only SQLite', 'databases:\n  - type: sqlite\n', /SQLite/],
+    ];
+
+    it.each(cases)('writes no file and says why (%s)', async (_label, section, reason) => {
+      await fs.writeFile(path.join(tempDir, '.dev-env.yml'), `name: x\n${section}`);
+      process.chdir(tempDir);
+
+      await runGenerate();
+
+      expect(await fs.pathExists(path.join(tempDir, 'docker-compose.yml'))).toBe(false);
+      expect(logger.success).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/Nothing to generate/));
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(reason));
+    });
+
+    it.each(cases)('prints no compose text with --dry-run (%s)', async (_label, section) => {
+      await fs.writeFile(path.join(tempDir, '.dev-env.yml'), `name: x\n${section}`);
+      process.chdir(tempDir);
+      const writeSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+      await runGenerate({ dryRun: true });
+      const written = writeSpy.mock.calls.length;
+      writeSpy.mockRestore();
+
+      expect(written).toBe(0);
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/Nothing to generate/));
+    });
+  });
+
   it('uses default output filename when output is empty string', async () => {
     await fs.writeFile(
       path.join(tempDir, '.dev-env.yml'),

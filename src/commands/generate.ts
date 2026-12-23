@@ -2,7 +2,7 @@ import * as path from 'path';
 import { findProjectRoot, loadConfigOrPromptInit, loadRawConfig } from '../core/config/loader';
 import type { DevEnvConfig } from '../types/config';
 import { checkConfigWarnings } from '../core/config/validator';
-import { generateComposeContent } from '../core/docker/compose-generator';
+import { generateComposeContent, hasComposeServices } from '../core/docker/compose-generator';
 import { logger } from '../utils/logger';
 import { writeFile } from '../utils/file-ops';
 import { assertRealPathInside, displayPath, isInsideDir, resolveOutputPath } from '../utils/paths';
@@ -53,6 +53,16 @@ export async function runGenerate(options: GenerateOptions = {}): Promise<void> 
     assertRealPathInside(configuredPath, projectRoot, `docker.output_file "${configuredName}"`);
   }
   const outPath = resolveOutputPath(options.output, configuredName, projectRoot);
+
+  // Compose rejects a file without services, so write none. (A warning goes to stderr, which keeps
+  // the output of --dry-run clean when it is piped.)
+  if (!hasComposeServices(config)) {
+    const reason = config.databases?.length
+      ? 'the config only has SQLite databases, which are files and need no container'
+      : 'the config has no databases or services';
+    logger.warn(`Nothing to generate: ${reason}.`);
+    return;
+  }
 
   const templatesDir = getTemplatesDir();
   const content = generatedHeader('docker compose') + generateComposeContent(config, templatesDir, writtenConfig);
