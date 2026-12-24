@@ -170,3 +170,36 @@ describe('numeric and version coercion', () => {
   });
 });
 });
+
+describe('env scalar and boolean coercion', () => {
+  it('stringifies scalar env values so child processes receive text', () => {
+    const parsed = DevEnvConfigSchema.parse({
+      name: 'x',
+      env: { PORT: 3000, DEBUG: true, HOST: 'localhost' },
+    });
+    expect(parsed.env).toEqual({ PORT: '3000', DEBUG: 'true', HOST: 'localhost' });
+  });
+
+  it('accepts "true"/"false" text for boolean fields (a resolved ${VAR})', () => {
+    const parsed = DevEnvConfigSchema.parse({
+      name: 'x',
+      docker: { persist_data: 'false', enabled: 'true' },
+      snapshot: { include_databases: 'false', include_volumes: 'TRUE' },
+    });
+    expect(parsed.docker!.persist_data).toBe(false);
+    expect(parsed.docker!.enabled).toBe(true);
+    expect(parsed.snapshot!.include_databases).toBe(false);
+    expect(parsed.snapshot!.include_volumes).toBe(true);
+  });
+
+  it('still accepts real booleans and defaults', () => {
+    const parsed = DevEnvConfigSchema.parse({ name: 'x', docker: { persist_data: false } });
+    expect(parsed.docker!.persist_data).toBe(false);
+    expect(parsed.docker!.enabled).toBe(true);
+  });
+
+  it('rejects a boolean field given a non-boolean, non-"true"/"false" value', () => {
+    expect(() => DevEnvConfigSchema.parse({ name: 'x', docker: { persist_data: 'yes' } })).toThrow();
+    expect(() => DevEnvConfigSchema.parse({ name: 'x', docker: { enabled: '1' } })).toThrow();
+  });
+});
