@@ -187,7 +187,7 @@ shareCommand
 shareCommand
   .command('import')
   .description('Import shared configuration into project')
-  .argument('<file>', 'Configuration file to import')
+  .argument('[file]', 'Configuration file to import (default: dev-env.shared.yml in the project root)')
   .option('-o, --output <file>', 'Output file path (default: .dev-env.yml in the project root)')
   .option('--validate-only', 'Validate the file without writing it')
   .option('-f, --force', 'Overwrite the target without asking (the current project config is still backed up)')
