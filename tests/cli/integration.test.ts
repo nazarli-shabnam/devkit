@@ -228,6 +228,85 @@ describe('CLI integration', () => {
     }
   });
 
+  describe('share import default input', () => {
+    let root: string;
+    let subDir: string;
+    const original = 'name: original\n';
+    const sharedName = 'dev-env.shared.yml';
+
+    beforeEach(() => {
+      root = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'devkit-import-default-')));
+      subDir = path.join(root, 'packages', 'web');
+      fs.ensureDirSync(subDir);
+      fs.writeJsonSync(path.join(root, 'package.json'), {});
+      fs.writeFileSync(path.join(root, sharedName), 'name: root-shared\n');
+    });
+
+    afterEach(() => fs.removeSync(root));
+
+    it('imports the root default from a nested package and backs up the old config', () => {
+      fs.writeFileSync(path.join(root, '.dev-env.yml'), original);
+      fs.writeJsonSync(path.join(subDir, 'package.json'), {});
+      fs.writeFileSync(path.join(subDir, sharedName), 'name: nested-decoy\n');
+
+      runCli(['share', 'import', '--force'], subDir);
+
+      expect(fs.readFileSync(path.join(root, '.dev-env.yml'), 'utf8')).toContain('name: root-shared');
+      expect(fs.pathExistsSync(path.join(subDir, '.dev-env.yml'))).toBe(false);
+      expect(fs.readFileSync(path.join(subDir, sharedName), 'utf8')).toBe('name: nested-decoy\n');
+      const snapshots = path.join(root, '.devkit', 'snapshots');
+      const entries = fs.readdirSync(snapshots);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatch(/^pre-import-/);
+      expect(fs.readFileSync(path.join(snapshots, entries[0], 'dev-env.yml'), 'utf8')).toBe(original);
+    });
+
+    it('validates the default file without writing a config or backup', () => {
+      fs.writeFileSync(path.join(root, '.dev-env.yml'), original);
+      const shared = path.join(root, sharedName);
+      const out = runCli(['share', 'import', '--validate-only'], subDir);
+
+      expect(out).toContain(`${shared} is a valid dev-env config.`);
+      expect(fs.readFileSync(path.join(root, '.dev-env.yml'), 'utf8')).toBe(original);
+      expect(fs.pathExistsSync(path.join(root, '.devkit'))).toBe(false);
+      expect(fs.readdirSync(subDir)).toEqual([]);
+    });
+
+    it('uses the existing project marker fallback when there is no config yet', () => {
+      runCli(['share', 'import'], subDir);
+
+      expect(fs.readFileSync(path.join(root, '.dev-env.yml'), 'utf8')).toContain('name: root-shared');
+      expect(fs.pathExistsSync(path.join(subDir, '.dev-env.yml'))).toBe(false);
+    });
+
+    it('names the missing root default instead of using a nested decoy', () => {
+      fs.writeFileSync(path.join(root, '.dev-env.yml'), original);
+      const missing = path.join(root, sharedName);
+      fs.removeSync(missing);
+      fs.writeFileSync(path.join(subDir, sharedName), 'name: nested-decoy\n');
+
+      expect(() => runCli(['share', 'import', '--force'], subDir)).toThrow(`File not found: ${missing}`);
+      expect(fs.readFileSync(path.join(root, '.dev-env.yml'), 'utf8')).toBe(original);
+      expect(fs.pathExistsSync(path.join(root, '.devkit'))).toBe(false);
+      expect(fs.pathExistsSync(path.join(subDir, '.dev-env.yml'))).toBe(false);
+    });
+
+    it('keeps explicit relative and absolute paths, including a cwd-relative output', () => {
+      fs.writeFileSync(path.join(root, '.dev-env.yml'), original);
+      fs.writeFileSync(path.join(subDir, sharedName), 'name: relative-input\n');
+      const absolute = path.join(root, 'explicit.yml');
+      fs.writeFileSync(absolute, 'name: absolute-input\n');
+
+      runCli(['share', 'import', sharedName, '-o', 'relative.yml'], subDir);
+      runCli(['share', 'import', absolute, '-o', 'absolute.yml'], subDir);
+
+      expect(fs.readFileSync(path.join(subDir, 'relative.yml'), 'utf8')).toContain('name: relative-input');
+      expect(fs.readFileSync(path.join(subDir, 'absolute.yml'), 'utf8')).toContain('name: absolute-input');
+      expect(fs.readFileSync(path.join(root, '.dev-env.yml'), 'utf8')).toBe(original);
+      expect(fs.pathExistsSync(path.join(root, '.devkit'))).toBe(false);
+    });
+  });
+
   it('share export -o writes to custom path', () => {
     const os = require('os');
     const tempDir = path.join(os.tmpdir(), `devkit-e2e-share-export-o-${Date.now()}`);
