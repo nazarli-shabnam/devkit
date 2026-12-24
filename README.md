@@ -36,7 +36,7 @@ Run any command from your project root or any subfolder — envkit finds the pro
 | `envkit validate` | Check your config is valid — great for CI. Use `--strict` to also fail on warnings. |
 | `envkit generate` | Build a `docker-compose.yml` from your config. `-o, --output <file>` writes elsewhere (default `docker-compose.yml`); `--dry-run` prints it instead of writing. |
 | `envkit snapshot create/list/restore/delete` | Save and switch between config versions. `create [name] --force` replaces an existing snapshot; `restore <name> -y` skips the confirmation. Restoring backs up your current config first. |
-| `envkit share export` / `import` | Share your setup with teammates — secrets are swapped for placeholders on export. Both accept `-o, --output <file>`; `import <file> --validate-only` checks a file without writing anything. |
+| `envkit share export` / `import` | Share your setup with teammates — secrets are swapped for placeholders on export. Import defaults to `dev-env.shared.yml` in the project root; explicit input paths are relative to the current directory unless absolute. Both accept `-o, --output <file>`; `import [file] --validate-only` checks a file without writing anything. |
 | `envkit path-setup` | Add envkit to your `PATH` so `envkit` works from any folder (alias `pathsetup`). Run it once if your shell can't find the command after installing. |
 
 Add `-v` for more detail or `-q` to print errors only — data you asked for, such as `snapshot list`, is still shown. Run `envkit <command> --help` anytime.
