@@ -29,6 +29,26 @@ describe('CLI integration', () => {
     expect(out).toContain('snapshot');
   });
 
+  it.each([
+    'init',
+    'setup',
+    'validate',
+    'snapshot',
+    'snapshot create',
+    'snapshot list',
+    'snapshot restore',
+    'snapshot delete',
+    'generate',
+    'share',
+    'share export',
+    'share import',
+    'path-setup',
+  ])('%s --help lists the global logging options', (command) => {
+    const out = runCli([...command.split(' '), '--help']);
+    expect(out).toContain('-v, --verbose');
+    expect(out).toContain('-q, --quiet');
+  });
+
   it('init --help shows init command', () => {
     const out = runCli(['init', '--help']);
     expect(out).toMatch(/init|\.dev-env\.yml|wizard/);

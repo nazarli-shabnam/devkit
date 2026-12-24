@@ -29,7 +29,8 @@ const program = new Command();
 program
   .name('envkit')
   .description('Local Dev Environment Manager - One-command project setup and environment management')
-  .version(version);
+  .version(version)
+  .configureHelp({ showGlobalOptions: true });
 
 program
   .option('-v, --verbose', 'Enable verbose logging')
