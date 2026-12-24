@@ -93,4 +93,64 @@ describe('init wizard (runInit)', () => {
     expect(text).not.toMatch(/^snapshot:/m);
     expect(text).not.toMatch(/connection_string|^\s*url:/m);
   });
+
+  it('offers to append .env to .gitignore only after confirmation and avoids duplicates', async () => {
+    const gitignore = path.join(tempDir, '.gitignore');
+    await fs.writeFile(gitignore, 'node_modules');
+
+    // Declining leaves .gitignore untouched.
+    prompts.inject([
+      'env-app', '1.0.0',
+      false,                                       // addDeps?
+      true, 'postgresql',                          // addDb? + type
+      'db', '16', 5432, '${DB_USER}', '${DB_PASSWORD}', 'myapp',
+      false,                                       // add migrations?
+      false,                                       // add seed?
+      false,                                       // addDb? (stop)
+      false,                                       // addService?
+      false,                                       // addEnv?
+      false,                                       // dockerEnabled?
+      false,                                       // create .env.example?
+      false,                                       // add .env to .gitignore?
+    ]);
+    await runInit(tempDir);
+    expect(await fs.readFile(gitignore, 'utf-8')).toBe('node_modules');
+
+    // Confirming appends .env on a new line without rewriting existing lines.
+    prompts.inject([
+      true,                                        // overwrite .dev-env.yml?
+      'env-app', '1.0.0',
+      false,
+      true, 'postgresql',
+      'db', '16', 5432, '${DB_USER}', '${DB_PASSWORD}', 'myapp',
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,                                       // create .env.example?
+      true,                                        // add .env to .gitignore?
+    ]);
+    await runInit(tempDir);
+    expect(await fs.readFile(gitignore, 'utf-8')).toBe('node_modules\n.env\n');
+
+    // Re-running when .env is already ignored does not duplicate it or re-prompt.
+    prompts.inject([
+      true,                                        // overwrite .dev-env.yml?
+      'env-app', '1.0.0',
+      false,
+      true, 'postgresql',
+      'db', '16', 5432, '${DB_USER}', '${DB_PASSWORD}', 'myapp',
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,                                       // create .env.example?
+    ]);
+    await runInit(tempDir);
+    expect(await fs.readFile(gitignore, 'utf-8')).toBe('node_modules\n.env\n');
+  });
 });
