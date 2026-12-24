@@ -3,6 +3,7 @@ import * as fs from 'fs-extra';
 import * as yaml from 'js-yaml';
 import prompts from 'prompts';
 import { fileExists, readJson, writeFile } from '../utils/file-ops';
+import { ensureGitignoreEntry, hasGitignoreEntry } from '../utils/gitignore';
 import { logger } from '../utils/logger';
 import { exitOnCancel, isInteractive as terminalAvailable } from '../utils/prompt';
 import {
@@ -354,6 +355,7 @@ export async function runInit(projectRoot: string): Promise<void> {
   logger.success(`Created ${configPath}`);
 
   await offerEnvExample(projectRoot, yamlContent);
+  await offerGitignoreEnv(projectRoot, yamlContent);
 }
 
 /** Names of the `${VAR}` references in a config, in order of first use. */
@@ -397,4 +399,36 @@ async function offerEnvExample(projectRoot: string, configText: string): Promise
   }
   logger.success(`Created ${examplePath}`);
   logger.info('Copy it to .env and fill in the values (keep .env out of version control).');
+}
+
+/**
+ * When the config references `${VAR}` values and `.env` is not yet listed in `.gitignore`,
+ * offer to append `.env` (never rewriting existing lines or creating duplicate entries).
+ */
+async function offerGitignoreEnv(projectRoot: string, configText: string): Promise<void> {
+  if (referencedVariables(configText).length === 0) return;
+
+  const gitignorePath = path.join(projectRoot, '.gitignore');
+  if (await fileExists(gitignorePath)) {
+    const existing = await fs.readFile(gitignorePath, 'utf-8');
+    if (hasGitignoreEntry(existing, '.env')) return;
+  }
+
+  const answer = await prompts(
+    {
+      type: 'confirm',
+      name: 'value',
+      message: 'Add .env to .gitignore?',
+      initial: true,
+    },
+    { onCancel: exitOnCancel }
+  );
+  if (!answer.value) {
+    logger.info('Left .gitignore unchanged (remember to keep .env out of version control).');
+    return;
+  }
+
+  if (await ensureGitignoreEntry(projectRoot, '.env')) {
+    logger.success(`Added .env to ${gitignorePath}`);
+  }
 }
