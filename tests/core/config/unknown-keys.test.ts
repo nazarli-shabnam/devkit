@@ -47,4 +47,22 @@ describe('findUnknownKeys', () => {
     expect(findUnknownKeys('string')).toEqual([]);
     expect(findUnknownKeys({ name: 'x', databases: 'not-an-array' })).toEqual([]);
   });
+
+  it('ignores top-level x- extension keys while still flagging nested x- keys and typos', () => {
+    expect(
+      findUnknownKeys({
+        name: 'x',
+        'x-pg': { port: 5432 },
+        'x-common': { restart: 'always' },
+      })
+    ).toEqual([]);
+
+    const found = findUnknownKeys({
+      name: 'x',
+      'x-pg': { port: 5432 },
+      x_pg: { port: 5432 },
+      databases: [{ type: 'postgresql', 'x-custom': true }],
+    });
+    expect(found.map((u) => `${u.path}:${u.key}`)).toEqual([':x_pg', 'databases[0]:x-custom']);
+  });
 });
