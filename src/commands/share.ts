@@ -235,7 +235,10 @@ export interface ShareImportOptions {
   force?: boolean;
 }
 
-export async function runShareImport(filePath: string, options: ShareImportOptions = {}): Promise<void> {
+export async function runShareImport(filePath?: string, options: ShareImportOptions = {}): Promise<void> {
+  if (filePath === undefined) {
+    filePath = path.join(await findProjectRoot(process.cwd()), 'dev-env.shared.yml');
+  }
   if (!(await fileExists(filePath))) {
     throw new Error(`File not found: ${filePath}`);
   }
