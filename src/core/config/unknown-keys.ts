@@ -54,6 +54,8 @@ function collect(schema: z.ZodTypeAny, value: unknown, path: string, out: Unknow
     for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
       if (known.includes(key)) {
         collect(shape[key], child, path ? `${path}.${key}` : key, out);
+      } else if (path === '' && key.startsWith('x-')) {
+        // Ignore top-level x-* extension keys (e.g. YAML anchors), matching Docker Compose.
       } else {
         out.push({ path, key, suggestion: closest(key, known) });
       }

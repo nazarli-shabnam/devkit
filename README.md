@@ -74,6 +74,7 @@ docker:
 - `$${VAR}` writes a literal `${VAR}` (for example in a healthcheck `test` that the container's shell should expand).
 - Numeric fields such as `port` accept variables too (`port: ${DB_PORT}`).
 - Quote versions (`version: "3.10"`): YAML reads an unquoted `3.10` as the number `3.1`.
+- Top-level `x-*` extension keys (for example YAML anchors such as `x-pg: &pg`) are ignored silently during validation, matching Docker Compose.
 
 See [.dev-env.example.yml](./.dev-env.example.yml) for every available option. Don't have a config yet? Just run `envkit init` — or if you run `envkit setup` without one, it'll offer to create it for you.
 
