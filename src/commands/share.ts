@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as yaml from 'js-yaml';
 import { findProjectRoot, loadConfigOrPromptInit, loadRawConfig, loadEnvFile } from '../core/config/loader';
+import { findUnknownKeys, formatUnknownKey } from '../core/config/unknown-keys';
 import { DevEnvConfig, DevEnvConfigSchema } from '../types/config';
 import { fileExists, readFile, writeFile } from '../utils/file-ops';
 import { logger } from '../utils/logger';
@@ -255,6 +256,13 @@ export async function runShareImport(filePath: string, options: ShareImportOptio
       .map((i) => `  - ${i.path.join('.')}: ${i.message}`)
       .join('\n');
     throw new Error(`Invalid dev-env config in ${filePath}:\n${issues}`);
+  }
+
+  // The schema strips keys it does not know, so a typo (`dependancies:`) imports as an empty
+  // block without a word. Name each unknown key the way `validate` does, in both modes, so an
+  // import cannot silently lose content.
+  for (const unknownKey of findUnknownKeys(raw)) {
+    logger.warn(formatUnknownKey(unknownKey));
   }
 
   // Tell the user which variables the shared file expects them to provide.
