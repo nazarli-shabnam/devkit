@@ -2,7 +2,7 @@ import * as yaml from 'js-yaml';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 import prompts from 'prompts';
-import { fileExists, readFile } from '../../utils/file-ops';
+import { fileExists, readUtf8File } from '../../utils/file-ops';
 import { logger } from '../../utils/logger';
 import { exitOnCancel, isInteractive } from '../../utils/prompt';
 import { DevEnvConfig, DevEnvConfigSchema } from '../../types/config';
@@ -116,7 +116,7 @@ export function findUnresolvedVars(rawConfig: any): string[] {
  * Used to tell secrets that come from ${VAR} apart from literals typed into the file.
  */
 export async function loadRawConfig(projectRoot: string = process.cwd()): Promise<unknown> {
-  const content = await readFile(path.join(projectRoot, '.dev-env.yml'));
+  const content = await readUtf8File(path.join(projectRoot, '.dev-env.yml'));
   return yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
 }
 
@@ -133,7 +133,7 @@ export async function loadConfig(projectRoot: string = process.cwd()): Promise<D
   try {
     await loadEnvFile(projectRoot);
 
-    const content = await readFile(configPath);
+    const content = await readUtf8File(configPath);
     const rawConfig = yaml.load(content, { schema: yaml.DEFAULT_SCHEMA }) as any;
 
     // Say what is wrong with the file itself, not a bare schema error for the root.
