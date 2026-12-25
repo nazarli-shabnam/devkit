@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import { fileExists, readFile, readJson, writeFile, writeJson, ensureDir } from '../../utils/file-ops';
+import { fileExists, readFileBytes, readJson, writeFile, writeJson, ensureDir } from '../../utils/file-ops';
 
 export const SNAPSHOT_DIR_NAME = '.devkit';
 export const SNAPSHOTS_SUBDIR = 'snapshots';
@@ -53,7 +53,7 @@ export async function reserveSnapshotName(projectRoot: string, base: string): Pr
 export async function createSnapshot(
   projectRoot: string,
   name: string,
-  configYaml: string
+  config: string | Buffer
 ): Promise<SnapshotMeta> {
   const safeName = sanitizeSnapshotName(name) || 'snapshot';
   const snapshotDir = getSnapshotDir(projectRoot);
@@ -64,7 +64,7 @@ export async function createSnapshot(
   const meta: SnapshotMeta = { name: safeName, createdAt };
 
   await writeJson(path.join(snapshotPath, 'metadata.json'), meta, 2);
-  await writeFile(path.join(snapshotPath, SNAPSHOT_CONFIG_FILENAME), configYaml);
+  await writeFile(path.join(snapshotPath, SNAPSHOT_CONFIG_FILENAME), config);
 
   return meta;
 }
@@ -110,7 +110,7 @@ export async function deleteSnapshot(projectRoot: string, name: string): Promise
   await fs.remove(snapshotPath);
 }
 
-export async function getSnapshotConfig(projectRoot: string, name: string): Promise<string> {
+export async function getSnapshotConfig(projectRoot: string, name: string): Promise<Buffer> {
   const safeName = sanitizeSnapshotName(name) || 'snapshot';
   const snapshotDir = getSnapshotDir(projectRoot);
   const configPath = path.join(snapshotDir, safeName, SNAPSHOT_CONFIG_FILENAME);
@@ -121,5 +121,5 @@ export async function getSnapshotConfig(projectRoot: string, name: string): Prom
     );
   }
 
-  return readFile(configPath);
+  return readFileBytes(configPath);
 }

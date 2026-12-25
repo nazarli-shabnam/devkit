@@ -12,7 +12,7 @@ import {
   reserveSnapshotName,
 } from '../core/snapshot/storage';
 import { isInteractive } from './init';
-import { fileExists, readFile, writeFile } from '../utils/file-ops';
+import { fileExists, readFileBytes, writeFile } from '../utils/file-ops';
 import { logger } from '../utils/logger';
 import { exitOnCancel } from '../utils/prompt';
 
@@ -30,7 +30,7 @@ export async function runSnapshotCreate(name?: string, options: SnapshotCreateOp
   await loadConfigOrPromptInit(projectRoot);
 
   const configPath = path.join(projectRoot, '.dev-env.yml');
-  const configYaml = await readFile(configPath);
+  const config = await readFileBytes(configPath);
 
   const requested = name?.trim();
   // Unnamed snapshots get a timestamp name; two within the same second must not collide.
@@ -50,7 +50,7 @@ export async function runSnapshotCreate(name?: string, options: SnapshotCreateOp
       `Snapshot "${snapshotName}" already exists. Choose another name, or re-run with --force to replace it.`
     );
   }
-  const meta = await createSnapshot(projectRoot, snapshotName, configYaml);
+  const meta = await createSnapshot(projectRoot, snapshotName, config);
 
   logger.success(`Snapshot "${meta.name}" created at ${meta.createdAt}`);
 }
@@ -81,7 +81,7 @@ export async function runSnapshotRestore(name: string, options: SnapshotRestoreO
 
   const projectRoot = await findProjectRoot(process.cwd());
   // Resolve the snapshot first so we fail before touching the current config.
-  const configYaml = await getSnapshotConfig(projectRoot, name.trim());
+  const config = await getSnapshotConfig(projectRoot, name.trim());
 
   const configPath = path.join(projectRoot, '.dev-env.yml');
   const currentExists = await fileExists(configPath);
@@ -104,16 +104,16 @@ export async function runSnapshotRestore(name: string, options: SnapshotRestoreO
 
   // Auto-backup the current config so a restore is never destructive.
   if (currentExists) {
-    const currentYaml = await readFile(configPath);
+    const currentConfig = await readFileBytes(configPath);
     const backup = await createSnapshot(
       projectRoot,
       await reserveSnapshotName(projectRoot, `pre-restore-${timestamp()}`),
-      currentYaml
+      currentConfig
     );
     logger.info(`Backed up current config to snapshot "${backup.name}".`);
   }
 
-  await writeFile(configPath, configYaml);
+  await writeFile(configPath, config);
 
   logger.success(`Restored snapshot "${name.trim()}" to .dev-env.yml`);
 }

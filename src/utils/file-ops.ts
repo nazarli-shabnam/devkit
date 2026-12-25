@@ -20,10 +20,30 @@ export async function readFile(filePath: string): Promise<string> {
   }
 }
 
-export async function writeFile(filePath: string, content: string): Promise<void> {
+/** Read a config file as UTF-8, failing on other encodings instead of replacing bytes with U+FFFD. */
+export async function readUtf8File(filePath: string): Promise<string> {
+  const bytes = await readFileBytes(filePath);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(`${filePath} is not valid UTF-8. Open it in an editor and save the file as UTF-8.`);
+  }
+}
+
+export async function readFileBytes(filePath: string): Promise<Buffer> {
+  try {
+    return await fs.readFile(filePath);
+  } catch (error: any) {
+    logger.error(`Failed to read file: ${filePath}`, error.message);
+    throw error;
+  }
+}
+
+/** Write text as UTF-8, or bytes exactly as given. */
+export async function writeFile(filePath: string, content: string | Buffer): Promise<void> {
   try {
     await fs.ensureDir(path.dirname(filePath));
-    await fs.writeFile(filePath, content, 'utf-8');
+    await fs.writeFile(filePath, content);
   } catch (error: any) {
     logger.error(`Failed to write file: ${filePath}`, error.message);
     throw error;

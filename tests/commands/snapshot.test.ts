@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs-extra';
 import { runSnapshotCreate, runSnapshotList, runSnapshotRestore, runSnapshotDelete } from '../../src/commands/snapshot';
 import { listSnapshots } from '../../src/core/snapshot/storage';
+import { loadConfig } from '../../src/core/config/loader';
 import { logger } from '../../src/utils/logger';
 
 describe('snapshot commands', () => {
@@ -249,6 +250,54 @@ describe('snapshot commands', () => {
 
       expect(await listSnapshots(tempDir)).toHaveLength(0);
       expect(logger.success).toHaveBeenCalledWith(expect.stringContaining('doomed'));
+    });
+  });
+
+  describe('config files that are not UTF-8', () => {
+    // "é" is the single byte E9 in cp1252, which is not valid UTF-8.
+    const cp1252 = Buffer.from('name: a\nenv:\n  GREETING: caf\u00e9\n', 'latin1');
+    const utf16le = Buffer.concat([
+      Buffer.from([0xff, 0xfe]),
+      Buffer.from('name: a\nenv:\n  GREETING: caf\u00e9\n', 'utf16le'),
+    ]);
+
+    it.each([
+      ['cp1252', cp1252],
+      ['UTF-16', utf16le],
+    ])('backs up and restores a %s config byte for byte', async (_encoding, original) => {
+      const configPath = path.join(tempDir, '.dev-env.yml');
+      await fs.writeFile(configPath, 'name: clean\n');
+      process.chdir(tempDir);
+      await runSnapshotCreate('clean');
+
+      await fs.writeFile(configPath, original);
+      await runSnapshotRestore('clean', { yes: true });
+      const backup = (await listSnapshots(tempDir)).find((s) => s.name.startsWith('pre-restore-'));
+      await runSnapshotRestore(backup!.name, { yes: true });
+
+      expect((await fs.readFile(configPath)).equals(original)).toBe(true);
+    });
+
+    it('snapshots a UTF-8 config with a byte order mark byte for byte', async () => {
+      const configPath = path.join(tempDir, '.dev-env.yml');
+      const original = Buffer.from('\ufeffname: caf\u00e9\n', 'utf-8');
+      await fs.writeFile(configPath, original);
+      process.chdir(tempDir);
+
+      await runSnapshotCreate('bom');
+      await fs.writeFile(configPath, 'name: other\n');
+      await runSnapshotRestore('bom', { yes: true });
+
+      expect((await fs.readFile(configPath)).equals(original)).toBe(true);
+    });
+
+    it.each([
+      ['cp1252', cp1252],
+      ['UTF-16', utf16le],
+    ])('refuses to load a %s config and says how to fix it', async (_encoding, original) => {
+      await fs.writeFile(path.join(tempDir, '.dev-env.yml'), original);
+
+      await expect(loadConfig(tempDir)).rejects.toThrow(/\.dev-env\.yml is not valid UTF-8.*save the file as UTF-8/);
     });
   });
 });

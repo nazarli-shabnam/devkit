@@ -108,13 +108,13 @@ describe('snapshot storage', () => {
       await createSnapshot(tempDir, 'my-snap', configYaml);
 
       const content = await getSnapshotConfig(tempDir, 'my-snap');
-      expect(content).toBe(configYaml);
+      expect(content.toString('utf-8')).toBe(configYaml);
     });
 
     it('uses sanitized name to resolve snapshot', async () => {
       await createSnapshot(tempDir, 'my snapshot', 'name: x');
       const content = await getSnapshotConfig(tempDir, 'my snapshot');
-      expect(content).toBe('name: x');
+      expect(content.toString('utf-8')).toBe('name: x');
     });
 
     it('throws when snapshot does not exist', async () => {
