@@ -111,13 +111,31 @@ export function findUnresolvedVars(rawConfig: any): string[] {
   return [...unresolved];
 }
 
+// js-yaml resolves 8.0 to 8 before schema validation. For version keys only,
+// keep the decimal token between the key and value parser events.
+export function parseConfigYaml(content: string): unknown {
+  let versionKeyEnd: number | undefined;
+  return yaml.load(content, {
+    schema: yaml.DEFAULT_SCHEMA,
+    listener(event, state) {
+      if (event !== 'close') return;
+      if (versionKeyEnd !== undefined && typeof state.result === 'number') {
+        const source = state.input.slice(versionKeyEnd, state.position);
+        const decimal = /^\s*:\s*(\d+\.\d+)\s*$/.exec(source);
+        if (decimal) state.result = decimal[1];
+      }
+      versionKeyEnd = state.result === 'version' ? state.position : undefined;
+    },
+  });
+}
+
 /**
  * Read .dev-env.yml exactly as written (no ${VAR} resolution, no schema defaults).
  * Used to tell secrets that come from ${VAR} apart from literals typed into the file.
  */
 export async function loadRawConfig(projectRoot: string = process.cwd()): Promise<unknown> {
   const content = await readFile(path.join(projectRoot, '.dev-env.yml'));
-  return yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
+  return parseConfigYaml(content);
 }
 
 export async function loadConfig(projectRoot: string = process.cwd()): Promise<DevEnvConfig> {
@@ -134,7 +152,7 @@ export async function loadConfig(projectRoot: string = process.cwd()): Promise<D
     await loadEnvFile(projectRoot);
 
     const content = await readFile(configPath);
-    const rawConfig = yaml.load(content, { schema: yaml.DEFAULT_SCHEMA }) as any;
+    const rawConfig = parseConfigYaml(content) as any;
 
     // Say what is wrong with the file itself, not a bare schema error for the root.
     if (rawConfig === undefined || rawConfig === null) {
