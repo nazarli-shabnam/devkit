@@ -190,6 +190,13 @@ describe('share command', () => {
   });
 
   describe('runShareImport', () => {
+    it('accepts unquoted dates when importing a shared config', async () => {
+      process.chdir(tempDir);
+      const sharedPath = path.join(tempDir, 'shared.yml');
+      await fs.writeFile(sharedPath, 'name: 2024-01-01\nversion: 2024-02-29\nenv:\n  API_VERSION: 2024-03-01\n');
+      await expect(runShareImport(sharedPath, { validateOnly: true })).resolves.toBeUndefined();
+    });
+
     it('throws when import file does not exist', async () => {
       process.chdir(tempDir);
       await expect(
