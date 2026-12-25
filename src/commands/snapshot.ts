@@ -7,6 +7,7 @@ import {
   getSnapshotConfig,
   deleteSnapshot,
   sanitizeSnapshotName,
+  isReservedSnapshotName,
   snapshotExists,
   uniqueSnapshotName,
   reserveSnapshotName,
@@ -40,6 +41,11 @@ export async function runSnapshotCreate(name?: string, options: SnapshotCreateOp
       throw new Error(`Snapshot name "${requested}" needs at least one letter or digit.`);
     }
     snapshotName = sanitizeSnapshotName(requested);
+    if (isReservedSnapshotName(snapshotName)) {
+      throw new Error(
+        `Snapshot name "${requested}" is reserved by Windows, so the snapshot could not be checked out there. Choose another name, for example "${snapshotName}-1".`
+      );
+    }
     if (snapshotName !== requested) {
       logger.info(`Snapshot name "${requested}" is stored as "${snapshotName}" (only letters, digits, "-" and "_" are kept).`);
     }

@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs-extra';
-import { runSnapshotCreate, runSnapshotRestore } from '../../src/commands/snapshot';
+import { runSnapshotCreate, runSnapshotDelete, runSnapshotRestore } from '../../src/commands/snapshot';
 import { listSnapshots, snapshotExists, uniqueSnapshotName, createSnapshot } from '../../src/core/snapshot/storage';
 import { logger } from '../../src/utils/logger';
 
@@ -54,6 +54,26 @@ describe('snapshot create: no silent overwrite, no silent renames', () => {
     await expect(runSnapshotCreate('日本語')).rejects.toThrow(/at least one letter or digit/);
     await expect(runSnapshotCreate('***')).rejects.toThrow(/at least one letter or digit/);
     expect(await listSnapshots(root)).toHaveLength(0);
+  });
+
+  it.each(['con', 'prn', 'aux', 'nul', 'com1', 'com9', 'lpt1', 'lpt9', 'AUX', 'Nul', 'aux.'])(
+    'rejects the Windows device name "%s" on every OS, also with --force',
+    async (name) => {
+      await expect(runSnapshotCreate(name)).rejects.toThrow(/reserved by Windows/);
+      await expect(runSnapshotCreate(name, { force: true })).rejects.toThrow(/reserved by Windows/);
+      expect(await fs.pathExists(path.join(root, '.devkit'))).toBe(false);
+    }
+  );
+
+  it.each(['console', 'aux-1', 'my-nul', 'com', 'com0', 'com10', 'lpt'])('accepts "%s", which is not a device name', async (name) => {
+    await runSnapshotCreate(name);
+    expect(await saved(name)).toContain('name: v1');
+  });
+
+  it('delete still removes a snapshot that already has a device name', async () => {
+    await createSnapshot(root, 'aux', 'name: old\n');
+    await runSnapshotDelete('aux');
+    expect(await snapshotExists(root, 'aux')).toBe(false);
   });
 
   it('two unnamed snapshots in the same second both succeed', async () => {
