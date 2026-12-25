@@ -68,6 +68,16 @@ describe('${VAR} references to the config env: block', () => {
     await expect(runValidate({ strict: true })).resolves.toBeUndefined();
   });
 
+  it('still parses explicit !!timestamp tags alongside unquoted dates', async () => {
+    const content = 'name: 2024-01-01\nmetadata: !!timestamp 2024-01-01\n';
+    await fs.writeFile(path.join(tempDir, '.dev-env.yml'), content);
+    await expect(loadRawConfig(tempDir)).resolves.toEqual({
+      name: '2024-01-01',
+      metadata: new Date('2024-01-01T00:00:00Z'),
+    });
+    await expect(loadConfig(tempDir)).resolves.toMatchObject({ name: '2024-01-01' });
+  });
+
   it('preserves merge keys and other scalar types in the raw config', async () => {
     const content = 'name: x\n<<: { version: 2024-01-01 }\nenv: { PORT: 3000, ENABLED: true }\n';
     await fs.writeFile(path.join(tempDir, '.dev-env.yml'), content);
