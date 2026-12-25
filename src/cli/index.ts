@@ -28,6 +28,7 @@ const program = new Command();
 
 program
   .name('envkit')
+  .allowExcessArguments(false)
   .description('Local Dev Environment Manager - One-command project setup and environment management')
   .version(version);
 
