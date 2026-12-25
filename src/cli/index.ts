@@ -213,9 +213,13 @@ program
     }
   });
 
-program.parseAsync().catch((error: any) => {
-  if (error.code !== 'commander.helpDisplayed' && error.code !== 'commander.help') {
-    logger.error(error.message || 'An error occurred');
-    process.exit(1);
-  }
-});
+export { program };
+
+if (require.main === module) {
+  program.parseAsync().catch((error: any) => {
+    if (error.code !== 'commander.helpDisplayed' && error.code !== 'commander.help') {
+      logger.error(error.message || 'An error occurred');
+      process.exit(1);
+    }
+  });
+}
