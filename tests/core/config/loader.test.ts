@@ -117,6 +117,19 @@ describe('config loader', () => {
       expect(config.dependencies![0].type).toBe('npm');
     });
 
+    it('preserves unquoted version tags when YAML would drop trailing zeros', async () => {
+      await fs.writeFile(path.join(tempDir, '.dev-env.yml'), `
+name: test-project
+databases:
+  - {type: mysql, version: 8.0}
+  - type: postgresql
+    version: 15.10
+  - {type: redis, version: 7}
+`);
+      const config = await loadConfig(tempDir);
+      expect(config.databases?.map(db => db.version)).toEqual(['8.0', '15.10', '7']);
+    });
+
     it('throws on invalid YAML and message mentions config file and syntax', async () => {
       await fs.writeFile(path.join(tempDir, '.dev-env.yml'), 'invalid: yaml: [[[');
 
