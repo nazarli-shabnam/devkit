@@ -1,10 +1,9 @@
 import * as path from 'path';
-import * as yaml from 'js-yaml';
-import { findProjectRoot, loadConfig, loadEnvFile, findUnresolvedVars } from '../core/config/loader';
+import { findProjectRoot, loadConfig, loadEnvFile, loadRawConfig, findUnresolvedVars } from '../core/config/loader';
 import { checkConfigWarnings } from '../core/config/validator';
 import { findUnknownKeys, formatUnknownKey } from '../core/config/unknown-keys';
 import type { DevEnvConfig } from '../types/config';
-import { fileExists, readFile } from '../utils/file-ops';
+import { fileExists } from '../utils/file-ops';
 import { logger, LogLevel } from '../utils/logger';
 
 export interface ValidateOptions {
@@ -32,7 +31,7 @@ export async function runValidate(options: ValidateOptions = {}): Promise<void> 
 
   // Detect unresolved ${VAR} references against the raw (pre-resolution) YAML.
   await loadEnvFile(projectRoot);
-  const raw = yaml.load(await readFile(configPath), { schema: yaml.DEFAULT_SCHEMA });
+  const raw = await loadRawConfig(projectRoot);
   const unresolved = findUnresolvedVars(raw);
 
   // Full schema validation (throws with readable issues on failure). loadConfig

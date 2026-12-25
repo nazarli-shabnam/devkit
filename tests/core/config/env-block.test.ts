@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs-extra';
-import { loadConfig, findUnresolvedVars } from '../../../src/core/config/loader';
+import { loadConfig, loadRawConfig, findUnresolvedVars } from '../../../src/core/config/loader';
 import { runValidate } from '../../../src/commands/validate';
 import { logger } from '../../../src/utils/logger';
 
@@ -40,6 +40,52 @@ describe('${VAR} references to the config env: block', () => {
     expect(loaded.env.URL).toBe('postgres://db.local/app');
     expect(loaded.databases[0].host).toBe('db.local');
     expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining('HOST'));
+  });
+
+  it('keeps unquoted dates as strings during loading and strict validation', async () => {
+    const content = [
+      'name: 2024-01-01',
+      'version: 2024-02-29',
+      'env:',
+      '  API_VERSION: 2024-03-01',
+      '  RELEASE: ${API_VERSION}',
+      '  BUILT_AT: 2024-03-01T08:30:00+02:00',
+    ].join('\n');
+    await fs.writeFile(path.join(tempDir, '.dev-env.yml'), content);
+
+    const loaded = await loadConfig(tempDir);
+    expect(loaded.name).toBe('2024-01-01');
+    expect(loaded.version).toBe('2024-02-29');
+    expect(loaded.env).toEqual({
+      API_VERSION: '2024-03-01',
+      RELEASE: '2024-03-01',
+      BUILT_AT: '2024-03-01T08:30:00+02:00',
+    });
+    await expect(loadRawConfig(tempDir)).resolves.toMatchObject({
+      env: { API_VERSION: '2024-03-01', RELEASE: '${API_VERSION}' },
+    });
+    process.chdir(tempDir);
+    await expect(runValidate({ strict: true })).resolves.toBeUndefined();
+  });
+
+  it('still parses explicit !!timestamp tags alongside unquoted dates', async () => {
+    const content = 'name: 2024-01-01\nmetadata: !!timestamp 2024-01-01\n';
+    await fs.writeFile(path.join(tempDir, '.dev-env.yml'), content);
+    await expect(loadRawConfig(tempDir)).resolves.toEqual({
+      name: '2024-01-01',
+      metadata: new Date('2024-01-01T00:00:00Z'),
+    });
+    await expect(loadConfig(tempDir)).resolves.toMatchObject({ name: '2024-01-01' });
+  });
+
+  it('preserves merge keys and other scalar types in the raw config', async () => {
+    const content = 'name: x\n<<: { version: 2024-01-01 }\nenv: { PORT: 3000, ENABLED: true }\n';
+    await fs.writeFile(path.join(tempDir, '.dev-env.yml'), content);
+    await expect(loadRawConfig(tempDir)).resolves.toEqual({
+      name: 'x',
+      version: '2024-01-01',
+      env: { PORT: 3000, ENABLED: true },
+    });
   });
 
   it('agrees with findUnresolvedVars (nothing unresolved)', async () => {
