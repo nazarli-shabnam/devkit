@@ -44,6 +44,7 @@ describe('package entry and published source maps (#160)', () => {
     for (const file of files) {
       if (file.endsWith('.map')) {
         const map = JSON.parse(fs.readFileSync(file, 'utf-8')) as {
+          sourceRoot?: string;
           sources?: string[];
           sourcesContent?: Array<string | null>;
         };
@@ -54,11 +55,16 @@ describe('package entry and published source maps (#160)', () => {
           map.sourcesContent.every((c) => typeof c === 'string');
 
         if (!hasInline) {
+          const baseDir = map.sourceRoot
+            ? path.resolve(path.dirname(file), map.sourceRoot)
+            : path.dirname(file);
+
           for (const source of sources) {
-            const resolved = path.resolve(path.dirname(file), source);
+            const resolved = path.resolve(baseDir, source);
             const rel = path.relative(projectRoot, resolved).replace(/\\/g, '/');
             const topDir = rel.split('/')[0] ?? '';
-            if (!shippedRoots.has(topDir) && !shippedRoots.has(rel)) {
+            const isShipped = shippedRoots.has(topDir) || shippedRoots.has(rel);
+            if (!isShipped || !fs.existsSync(resolved)) {
               dangling.push(`${path.relative(projectRoot, file)} -> ${source}`);
             }
           }
