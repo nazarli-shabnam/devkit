@@ -12,15 +12,45 @@ import { reserveSnapshotName, listSnapshots } from '../../src/core/snapshot/stor
 import { ServiceSchema } from '../../src/types/config';
 import { logger } from '../../src/utils/logger';
 
-/** Create a directory symlink (a junction on Windows, which needs no privileges); false if not possible. */
-async function trySymlinkDir(target: string, link: string): Promise<boolean> {
+type SymlinkKind = 'junction' | 'file';
+
+interface SymlinkSupport {
+  available: boolean;
+  reason: string;
+}
+
+/** Probe link creation in a disposable directory so unsupported runtimes register an explicit Jest skip. */
+function probeSymlinkSupport(kind: SymlinkKind): SymlinkSupport {
+  const probeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'devkit-symlink-probe-'));
   try {
-    await fs.symlink(target, link, 'junction');
-    return true;
-  } catch {
-    return false;
+    const target = path.join(probeRoot, kind === 'junction' ? 'target-dir' : 'target-file');
+    if (kind === 'junction') fs.mkdirSync(target);
+    else fs.writeFileSync(target, 'target');
+    const link = path.join(probeRoot, 'link');
+    fs.symlinkSync(target, link, kind);
+    if (!fs.lstatSync(link).isSymbolicLink()) {
+      return { available: false, reason: `${kind} symlink was not created` };
+    }
+    return { available: true, reason: '' };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { available: false, reason: `cannot create a ${kind} symlink: ${message}` };
+  } finally {
+    try {
+      fs.removeSync(probeRoot);
+    } catch {
+      // Keep a cleanup failure from hiding the capability result.
+    }
   }
 }
+
+function itIfSymlinkAvailable(support: SymlinkSupport, name: string, test: () => Promise<void>): void {
+  if (support.available) it(name, test);
+  else it.skip(`${name} (skipped: ${support.reason})`, test);
+}
+
+const directorySymlinkSupport = probeSymlinkSupport('junction');
+const fileSymlinkSupport = probeSymlinkSupport('file');
 
 describe('review fixes', () => {
   let root: string;
@@ -52,29 +82,37 @@ describe('review fixes', () => {
       expect(await fs.pathExists(path.join(root, 'docker-compose.yml'))).toBe(true);
     });
 
-    it('a symlinked directory cannot redirect the configured output outside the project', async () => {
-      const outside = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-outside-')));
-      try {
-        if (!(await trySymlinkDir(outside, path.join(root, 'linked')))) return; // cannot create links here
-        await writeConfig('docker:\n  output_file: linked/compose.yml');
-        await expect(runGenerate({})).rejects.toThrow(/resolves outside .* symbolic link/);
-        expect(await fs.pathExists(path.join(outside, 'compose.yml'))).toBe(false);
-      } finally {
-        await fs.remove(outside).catch(() => {});
+    itIfSymlinkAvailable(
+      directorySymlinkSupport,
+      'a symlinked directory cannot redirect the configured output outside the project',
+      async () => {
+        const outside = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-outside-')));
+        try {
+          await fs.symlink(outside, path.join(root, 'linked'), 'junction');
+          await writeConfig('docker:\n  output_file: linked/compose.yml');
+          await expect(runGenerate({})).rejects.toThrow(/resolves outside .* symbolic link/);
+          expect(await fs.pathExists(path.join(outside, 'compose.yml'))).toBe(false);
+        } finally {
+          await fs.remove(outside).catch(() => {});
+        }
       }
-    });
+    );
 
-    it('the same holds for an explicit relative --output', async () => {
-      const outside = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-outside-')));
-      try {
-        if (!(await trySymlinkDir(outside, path.join(root, 'linked')))) return;
-        await writeConfig('docker:\n  enabled: true');
-        await expect(runGenerate({ output: 'linked/x.yml' })).rejects.toThrow(/symbolic link/);
-        expect(await fs.pathExists(path.join(outside, 'x.yml'))).toBe(false);
-      } finally {
-        await fs.remove(outside).catch(() => {});
+    itIfSymlinkAvailable(
+      directorySymlinkSupport,
+      'the same holds for an explicit relative --output',
+      async () => {
+        const outside = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-outside-')));
+        try {
+          await fs.symlink(outside, path.join(root, 'linked'), 'junction');
+          await writeConfig('docker:\n  enabled: true');
+          await expect(runGenerate({ output: 'linked/x.yml' })).rejects.toThrow(/symbolic link/);
+          expect(await fs.pathExists(path.join(outside, 'x.yml'))).toBe(false);
+        } finally {
+          await fs.remove(outside).catch(() => {});
+        }
       }
-    });
+    );
 
     it('an ordinary nested directory that does not exist yet is still fine', async () => {
       await writeConfig('docker:\n  output_file: deploy/compose.yml');
@@ -128,17 +166,17 @@ describe('review fixes', () => {
       expect(names).toEqual(['pre-import-2030-01-01T00-00-00', 'pre-import-2030-01-01T00-00-00-2']);
     });
 
-    it('an alias (symlink) of .dev-env.yml is backed up before being replaced', async () => {
-      await fs.writeFile(path.join(root, '.dev-env.yml'), 'name: original\n');
-      await fs.writeFile(path.join(root, 'incoming.yml'), 'name: imported\n');
-      try {
+    itIfSymlinkAvailable(
+      fileSymlinkSupport,
+      'an alias (symlink) of .dev-env.yml is backed up before being replaced',
+      async () => {
+        await fs.writeFile(path.join(root, '.dev-env.yml'), 'name: original\n');
+        await fs.writeFile(path.join(root, 'incoming.yml'), 'name: imported\n');
         await fs.symlink(path.join(root, '.dev-env.yml'), path.join(root, 'alias.yml'), 'file');
-      } catch {
-        return; // symlinks need privileges on some systems
+        await runShareImport('incoming.yml', { force: true, output: 'alias.yml' });
+        expect(await listSnapshots(root)).toHaveLength(1);
       }
-      await runShareImport('incoming.yml', { force: true, output: 'alias.yml' });
-      expect(await listSnapshots(root)).toHaveLength(1);
-    });
+    );
   });
 
   describe('wizard', () => {

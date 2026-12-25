@@ -3,15 +3,11 @@ import * as path from 'path';
 import * as fs from 'fs-extra';
 
 const projectRoot = path.resolve(__dirname, '../..');
-const cliSrc = path.join(projectRoot, 'src', 'cli', 'index.ts');
 const cliDist = path.join(projectRoot, 'dist', 'cli', 'index.js');
 
 function runCli(args: string[], cwd?: string): string {
   const useCwd = cwd ?? projectRoot;
-  const useDist = fs.pathExistsSync(cliDist);
-  const cmd = useDist
-    ? `node "${cliDist}" ${args.map((a) => `"${a}"`).join(' ')}`
-    : `npx ts-node "${cliSrc}" ${args.map((a) => `"${a}"`).join(' ')}`;
+  const cmd = `node "${cliDist}" ${args.map((a) => `"${a}"`).join(' ')}`;
   return execSync(cmd, { cwd: useCwd, encoding: 'utf-8' }).trim();
 }
 
@@ -40,10 +36,18 @@ describe('CLI integration', () => {
     expect(out).toContain('snapshot');
   });
 
-  it('snapshot list runs without error', () => {
-    const out = runCli(['snapshot', 'list']);
-    expect(out).toBeDefined();
-    expect(typeof out).toBe('string');
+  it('snapshot list reports when a temporary project has no snapshots', () => {
+    const os = require('os');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'devkit-e2e-list-empty-'));
+    fs.writeFileSync(path.join(tempDir, '.dev-env.yml'), 'name: e2e\nversion: "1.0.0"');
+    try {
+      const out = runCli(['snapshot', 'list'], tempDir);
+      expect(out.replace(/\u001b\[[0-9;]*m/g, '')).toBe(
+        'No snapshots found. Create one with: envkit snapshot create [name]'
+      );
+    } finally {
+      fs.removeSync(tempDir);
+    }
   });
 
   it('snapshot create creates snapshot in .devkit/snapshots when run from project with .dev-env.yml', () => {
