@@ -182,12 +182,57 @@ describe('addToPathUnix rc file selection', () => {
     expect(read('.profile')).toBe('');
   });
 
+  it('creates .profile when no rc file exists', () => {
+    process.env.SHELL = '/usr/bin/fish';
+
+    addToPathUnix('/opt/npm/bin');
+
+    expect(read('.profile')).toContain('export PATH="$PATH:/opt/npm/bin"');
+    expect(fs.existsSync(path.join(home, '.bashrc'))).toBe(false);
+    expect(fs.existsSync(path.join(home, '.zshrc'))).toBe(false);
+  });
+
   it('does not add the path twice', () => {
     process.env.SHELL = '/bin/bash';
     addToPathUnix('/opt/npm/bin');
     addToPathUnix('/opt/npm/bin');
 
     expect(read('.bashrc').match(/\/opt\/npm\/bin/g)).toHaveLength(1);
+  });
+
+  it('uses the compiled path writer with only the temporary home', () => {
+    const builtPlatform = require('../../dist/utils/platform') as {
+      getHomeDirectory: () => string;
+    };
+    const builtPathSetup = require('../../dist/commands/path-setup') as {
+      addToPathUnix: (binPath: string) => void;
+    };
+    const builtHome = fs.mkdtempSync(path.join(os.tmpdir(), 'envkit-built-home-'));
+    const originalShell = process.env.SHELL;
+    const homeSpy = jest.spyOn(builtPlatform, 'getHomeDirectory').mockReturnValue(builtHome);
+
+    try {
+      process.env.SHELL = '/bin/bash';
+      fs.writeFileSync(path.join(builtHome, '.zshrc'), '# zsh\n');
+      fs.writeFileSync(path.join(builtHome, '.bashrc'), '# bash\n');
+      builtPathSetup.addToPathUnix('/opt/npm/bin');
+
+      expect(fs.readFileSync(path.join(builtHome, '.bashrc'), 'utf-8')).toContain('/opt/npm/bin');
+      expect(fs.readFileSync(path.join(builtHome, '.zshrc'), 'utf-8')).not.toContain('/opt/npm/bin');
+    } finally {
+      homeSpy.mockRestore();
+      if (originalShell === undefined) delete process.env.SHELL;
+      else process.env.SHELL = originalShell;
+      fs.rmSync(builtHome, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects shell-unsafe paths without changing the temporary rc file', () => {
+    process.env.SHELL = '/bin/bash';
+    fs.writeFileSync(path.join(home, '.bashrc'), '# bash\n');
+
+    expect(() => addToPathUnix('/opt/npm/bin;touch')).toThrow('Unsafe characters in bin path');
+    expect(read('.bashrc')).toBe('# bash\n');
   });
 });
 
