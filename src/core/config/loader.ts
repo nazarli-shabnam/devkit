@@ -114,7 +114,10 @@ export function findUnresolvedVars(rawConfig: any): string[] {
 // Keep dates and timestamps as written. A Date loses its original spelling and
 // gets walked as an empty object during variable resolution. Override just this
 // implicit type so YAML merges, numbers and booleans still work as usual.
+// js-yaml exports its built-in types, but @types/js-yaml omits them.
+const { types } = yaml as typeof yaml & { types: { timestamp: yaml.Type } };
 const configSchema = yaml.DEFAULT_SCHEMA.extend({
+  explicit: [types.timestamp],
   implicit: [new yaml.Type('tag:yaml.org,2002:timestamp', { kind: 'scalar', resolve: () => false })],
 });
 
