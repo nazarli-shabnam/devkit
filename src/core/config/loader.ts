@@ -111,13 +111,24 @@ export function findUnresolvedVars(rawConfig: any): string[] {
   return [...unresolved];
 }
 
+// Keep dates and timestamps as written. A Date loses its original spelling and
+// gets walked as an empty object during variable resolution. Override just this
+// implicit type so YAML merges, numbers and booleans still work as usual.
+const configSchema = yaml.DEFAULT_SCHEMA.extend({
+  implicit: [new yaml.Type('tag:yaml.org,2002:timestamp', { kind: 'scalar', resolve: () => false })],
+});
+
+export function parseConfigYaml(content: string): unknown {
+  return yaml.load(content, { schema: configSchema });
+}
+
 /**
  * Read .dev-env.yml exactly as written (no ${VAR} resolution, no schema defaults).
  * Used to tell secrets that come from ${VAR} apart from literals typed into the file.
  */
 export async function loadRawConfig(projectRoot: string = process.cwd()): Promise<unknown> {
   const content = await readFile(path.join(projectRoot, '.dev-env.yml'));
-  return yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
+  return parseConfigYaml(content);
 }
 
 export async function loadConfig(projectRoot: string = process.cwd()): Promise<DevEnvConfig> {
@@ -133,8 +144,7 @@ export async function loadConfig(projectRoot: string = process.cwd()): Promise<D
   try {
     await loadEnvFile(projectRoot);
 
-    const content = await readFile(configPath);
-    const rawConfig = yaml.load(content, { schema: yaml.DEFAULT_SCHEMA }) as any;
+    const rawConfig = await loadRawConfig(projectRoot);
 
     // Say what is wrong with the file itself, not a bare schema error for the root.
     if (rawConfig === undefined || rawConfig === null) {
