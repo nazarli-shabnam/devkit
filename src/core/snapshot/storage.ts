@@ -15,6 +15,14 @@ export function sanitizeSnapshotName(name: string): string {
   return name.replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'snapshot';
 }
 
+/** Device names Windows reserves in every folder. A directory called `aux` cannot be checked out there. */
+const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
+/** Whether the stored form of `name` is unusable as a folder name on Windows. */
+export function isReservedSnapshotName(name: string): boolean {
+  return WINDOWS_RESERVED_NAME.test(sanitizeSnapshotName(name));
+}
+
 export function getSnapshotDir(projectRoot: string): string {
   return path.join(projectRoot, SNAPSHOT_DIR_NAME, SNAPSHOTS_SUBDIR);
 }
