@@ -116,8 +116,17 @@ export function findUnresolvedVars(rawConfig: any): string[] {
  * Used to tell secrets that come from ${VAR} apart from literals typed into the file.
  */
 export async function loadRawConfig(projectRoot: string = process.cwd()): Promise<unknown> {
-  const content = await readFile(path.join(projectRoot, '.dev-env.yml'));
-  return yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
+  const configPath = path.resolve(projectRoot, '.dev-env.yml');
+  const content = await readFile(configPath);
+  try {
+    return yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
+  } catch (error) {
+    if (!(error instanceof yaml.YAMLException)) throw error;
+    throw new Error(
+      `Failed to parse YAML configuration at ${configPath}: ${error.message}\n` +
+      'Please check the syntax of your .dev-env.yml file.'
+    );
+  }
 }
 
 export async function loadConfig(projectRoot: string = process.cwd()): Promise<DevEnvConfig> {
@@ -133,8 +142,7 @@ export async function loadConfig(projectRoot: string = process.cwd()): Promise<D
   try {
     await loadEnvFile(projectRoot);
 
-    const content = await readFile(configPath);
-    const rawConfig = yaml.load(content, { schema: yaml.DEFAULT_SCHEMA }) as any;
+    const rawConfig = await loadRawConfig(projectRoot);
 
     // Say what is wrong with the file itself, not a bare schema error for the root.
     if (rawConfig === undefined || rawConfig === null) {
@@ -166,13 +174,6 @@ export async function loadConfig(projectRoot: string = process.cwd()): Promise<D
       throw new Error(
         `Invalid configuration file:\n${issues}\n` +
         `Please check your .dev-env.yml file.`
-      );
-    }
-    
-    if (error.name === 'YAMLException' || (error.message && String(error.message).includes('YAML'))) {
-      throw new Error(
-        `Failed to parse YAML configuration: ${error.message}\n` +
-        `Please check the syntax of your .dev-env.yml file.`
       );
     }
     
