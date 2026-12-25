@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs-extra';
 
@@ -16,6 +16,28 @@ function runCli(args: string[], cwd?: string): string {
 }
 
 describe('CLI integration', () => {
+  it.each([
+    ['validate', 'x.yml'],
+    ['snapshot', 'delete', 'a', 'b'],
+    ['share', 'export', 'x.yml'],
+  ])('rejects surplus arguments for %s before running the action', (...args) => {
+    const cwd = fs.mkdtempSync(path.join(require('os').tmpdir(), 'devkit-extra-'));
+    try {
+      fs.writeFileSync(path.join(cwd, '.dev-env.yml'), 'name: extra-args');
+      if (args[0] === 'snapshot') runCli(['snapshot', 'create', 'a'], cwd);
+      const before = fs.readdirSync(cwd);
+      const result = spawnSync(process.execPath, [cliDist, ...args], { cwd, encoding: 'utf8' });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('too many arguments');
+      expect(fs.readdirSync(cwd)).toEqual(before);
+      if (args[0] === 'snapshot') {
+        expect(runCli(['snapshot', 'list', '--quiet'], cwd)).toContain('Found 1 snapshot');
+      }
+    } finally {
+      fs.removeSync(cwd);
+    }
+  });
+
   it('--version prints version', () => {
     const out = runCli(['--version']);
     expect(out).toMatch(/\d+\.\d+\.\d+/);
