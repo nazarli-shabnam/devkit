@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs-extra';
 
@@ -407,4 +407,24 @@ describe('CLI integration', () => {
       fs.removeSync(tempDir);
     }
   });
+});
+
+it('names the same YAML file in validate and setup errors from a subdirectory', () => {
+  const root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'devkit-invalid-'));
+  try {
+    const cwd = path.join(root, 'nested');
+    fs.ensureDirSync(cwd);
+    const config = path.join(fs.realpathSync(root), '.dev-env.yml');
+    fs.writeFileSync(config, 'name: example\nenv:\n  FIRST: one\n    SECOND: two\n');
+    const messages = [['validate'], ['setup', '--dry-run']].map((args) => {
+      const result = spawnSync(process.execPath, [cliDist, ...args], { cwd, encoding: 'utf8' });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Failed to parse YAML configuration');
+      expect(result.stderr).toContain(config);
+      return result.stderr;
+    });
+    expect(messages[0]).toEqual(messages[1]);
+  } finally {
+    fs.removeSync(root);
+  }
 });
