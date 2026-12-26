@@ -120,6 +120,20 @@ export async function loadRawConfig(projectRoot: string = process.cwd()): Promis
   return yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
 }
 
+/** Reject empty documents and non-mapping YAML roots before schema validation. */
+export function assertConfigMapping(rawConfig: unknown, configPath: string, inlineExample = false): void {
+  if (rawConfig === undefined || rawConfig === null) {
+    const example = inlineExample ? ' (name: my-project).' : ', for example:\n  name: my-project';
+    throw new Error(`${configPath} is empty. Add at least a name${example}`);
+  }
+  if (typeof rawConfig !== 'object' || Array.isArray(rawConfig)) {
+    throw new Error(
+      `${configPath} must be a mapping of settings (name: ..., dependencies: ...), ` +
+      `not a ${Array.isArray(rawConfig) ? 'list' : 'single value'}.`
+    );
+  }
+}
+
 export async function loadConfig(projectRoot: string = process.cwd()): Promise<DevEnvConfig> {
   const configPath = path.join(projectRoot, '.dev-env.yml');
   
@@ -136,16 +150,7 @@ export async function loadConfig(projectRoot: string = process.cwd()): Promise<D
     const content = await readFile(configPath);
     const rawConfig = yaml.load(content, { schema: yaml.DEFAULT_SCHEMA }) as any;
 
-    // Say what is wrong with the file itself, not a bare schema error for the root.
-    if (rawConfig === undefined || rawConfig === null) {
-      throw new Error(`${configPath} is empty. Add at least a name, for example:\n  name: my-project`);
-    }
-    if (typeof rawConfig !== 'object' || Array.isArray(rawConfig)) {
-      throw new Error(
-        `${configPath} must be a mapping of settings (name: ..., dependencies: ...), ` +
-        `not a ${Array.isArray(rawConfig) ? 'list' : 'single value'}.`
-      );
-    }
+    assertConfigMapping(rawConfig, configPath);
 
     const resolvedConfig = resolveEnvVarsInConfig(rawConfig, extractLocalEnv(rawConfig));
 
