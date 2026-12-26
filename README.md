@@ -45,6 +45,35 @@ Add `-v` for more detail or `-q` to print errors only — data you asked for, su
 
 Snapshots live in `.devkit/snapshots/<name>/` inside your project (the config as it was, plus a small metadata file). Add `.devkit/` to your `.gitignore` unless you want to commit them.
 
+### Command options
+
+Global options: `-v, --verbose` prints more detail, `-q, --quiet` prints errors only, `-V, --version` prints the version, and `-h, --help` prints help.
+
+| Command | Options |
+| --- | --- |
+| `envkit init` | `-f, --force` overwrites an existing `.dev-env.yml`. `-y, --yes` accepts defaults without prompting. `--dry-run` shows what would be written without writing it. |
+| `envkit setup` | `--skip-deps` skips dependency installation. `--skip-db` skips database migrations and seeds. `--dry-run` prints the commands without running them. |
+| `envkit validate` | `--strict` also fails on warnings. |
+| `envkit generate` | `-o, --output <file>` writes to a different file. `--dry-run` prints the Compose output without writing it. |
+| `envkit snapshot create [name]` | `--force` overwrites an existing snapshot with the same name. |
+| `envkit snapshot restore <name>` | `-y, --yes` restores without a confirmation prompt. |
+| `envkit share export` | `-o, --output <file>` writes the shared config to a file. |
+| `envkit share import <file>` | `-o, --output <file>` chooses where to write the imported config. `--validate-only` checks the file without writing it. |
+
+`envkit snapshot list`, `envkit snapshot delete <name>`, and `envkit path-setup` (alias `pathsetup`) have no command specific options.
+
+### Allowed `type` values
+
+| Field | Allowed values |
+| --- | --- |
+| `dependencies[].type` | `node`, `python`, `go`, `rust`, `java`, `ruby`, `php`, `dotnet`, `custom` |
+| `databases[].type` | `postgres`, `mysql`, `mongodb`, `redis`, `sqlite`, `mariadb`, `custom` |
+| `services[].type` | `kafka`, `rabbitmq`, `elasticsearch`, `nginx`, `minio`, `custom` |
+
+### How `setup` runs commands
+
+> **Warning:** only run `envkit setup` with a config you trust. The dependency install command, each database migration, and each database seed from `.dev-env.yml` are run through your shell (`shell: true`) from the project root. Their environment is your current environment, merged with values from `.env` and then `env:` values from the config, with config values taking precedence. Review shared configs before running `setup`, or use `envkit setup --dry-run` first to print the commands without running them.
+
 ## Configuration
 
 Everything lives in one `.dev-env.yml` at your project root. Keep secrets in a `.env` file and reference them with `${VAR_NAME}`:
