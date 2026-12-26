@@ -41,6 +41,26 @@ Run any command from your project root or any subfolder — envkit finds the pro
 
 Add `-v` for more detail or `-q` to print errors only — data you asked for, such as `snapshot list`, is still shown. Run `envkit <command> --help` anytime.
 
+### Shell completion
+
+Run the line for your shell to enable completion for the current session.
+The command prints a script and never edits your shell profile.
+
+```bash
+# Bash
+eval "$(envkit completion bash)"
+
+# Zsh (after compinit)
+source <(envkit completion zsh)
+```
+
+```powershell
+envkit completion powershell | Out-String | Invoke-Expression
+```
+
+Press Tab to complete commands and flags. After `envkit snapshot restore` or
+`envkit snapshot delete`, Tab also suggests snapshots from the current project.
+
 ### Where things are stored
 
 Snapshots live in `.devkit/snapshots/<name>/` inside your project (the config as it was, plus a small metadata file). Add `.devkit/` to your `.gitignore` unless you want to commit them.

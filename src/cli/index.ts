@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { Command } from 'commander';
+import { registerCompletion } from './completion';
 import { logger } from '../utils/logger';
 import { detectOS } from '../utils/platform';
 import * as fs from 'fs';
@@ -34,7 +35,10 @@ program
 program
   .option('-v, --verbose', 'Enable verbose logging')
   .option('-q, --quiet', 'Only print errors (requested data such as `snapshot list` is still shown)')
-  .hook('preAction', (thisCommand) => {
+  .hook('preAction', (thisCommand, actionCommand) => {
+    // Shells evaluate completion scripts directly, so keep diagnostics out of stdout.
+    if (actionCommand.name() === 'completion' || actionCommand.name() === '__complete') return;
+
     if (thisCommand.opts().verbose) {
       logger.setLevel(0);
     } else if (thisCommand.opts().quiet) {
@@ -212,6 +216,8 @@ program
       process.exit(1);
     }
   });
+
+registerCompletion(program);
 
 program.parseAsync().catch((error: any) => {
   if (error.code !== 'commander.helpDisplayed' && error.code !== 'commander.help') {
