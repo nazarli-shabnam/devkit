@@ -339,3 +339,38 @@ describe('compose-generator', () => {
     });
   });
 });
+
+describe('default database healthchecks', () => {
+  it('uses healthcheck.sh for MariaDB instead of mysqladmin', () => {
+    const config = {
+      name: 'app',
+      databases: [{ type: 'mariadb', version: '11', port: 3306 }],
+    } as DevEnvConfig;
+    const content = generateComposeContent(config, templatesDir);
+    expect(content).toContain('healthcheck.sh');
+    expect(content).toContain('--connect');
+    expect(content).toContain('--innodb_initialized');
+    expect(content).not.toContain('mysqladmin');
+  });
+
+  it('uses the legacy mongo shell for MongoDB below 5', () => {
+    const config = {
+      name: 'app',
+      databases: [{ type: 'mongodb', version: '4.4', port: 27017 }],
+    } as DevEnvConfig;
+    const content = generateComposeContent(config, templatesDir);
+    expect(content).toContain('"mongo"');
+    expect(content).not.toContain('mongosh');
+  });
+
+  it('uses mongosh for MongoDB 5+ and when unpinned', () => {
+    for (const version of ['7.0', undefined]) {
+      const config = {
+        name: 'app',
+        databases: [{ type: 'mongodb', version, port: 27017 }],
+      } as DevEnvConfig;
+      const content = generateComposeContent(config, templatesDir);
+      expect(content).toContain('mongosh');
+    }
+  });
+});
