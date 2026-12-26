@@ -39,6 +39,7 @@ describe('shell completion', () => {
     const cwd = path.join(root, 'sub');
     fs.mkdirSync(cwd);
     for (const name of ['my-backup', '$(whoami)']) {
+      fs.outputFileSync(path.join(root, '.devkit/snapshots', name, 'dev-env.yml'), 'name: example');
       fs.outputJsonSync(path.join(root, '.devkit/snapshots', name, 'metadata.json'), {
         name, createdAt: '2026-01-01',
       });
@@ -50,5 +51,21 @@ describe('shell completion', () => {
     expect(deletion).not.toContain('whoami');
     expect(complete('create')).not.toContain('my-backup');
     expect(complete('restore', 'my-backup')).not.toContain('my-backup');
+  });
+
+  it('uses the directory name and treats words after -- as positional', () => {
+    const dir = path.join(root, '.devkit/snapshots/actual');
+    fs.outputFileSync(path.join(dir, 'dev-env.yml'), 'name: example');
+    fs.outputJsonSync(path.join(dir, 'metadata.json'), { name: 'other', createdAt: '2026-01-01' });
+    fs.ensureDirSync(path.join(root, '.devkit/snapshots/empty'));
+    const complete = (...words: string[]) => run(root, '__complete', '--', 'snapshot', ...words).trim();
+    expect(complete('restore', '--')).toBe('actual');
+    expect(complete('delete', '--')).toBe('actual');
+    expect(complete('restore', '--', '--yes')).toBe('');
+  });
+
+  it('keeps static flags available when snapshot storage cannot be listed', () => {
+    fs.outputFileSync(path.join(root, '.devkit/snapshots'), 'not a directory');
+    expect(run(root, '__complete', '--', 'snapshot', 'restore')).toContain('--yes');
   });
 });

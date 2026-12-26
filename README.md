@@ -48,7 +48,7 @@ The command prints a script and never edits your shell profile.
 
 ```bash
 # Bash
-source <(envkit completion bash)
+eval "$(envkit completion bash)"
 
 # Zsh (after compinit)
 source <(envkit completion zsh)
