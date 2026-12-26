@@ -50,7 +50,7 @@ const DB_DATA_DIRS: Record<string, string> = {
 const DB_HEALTHCHECK_TESTS: Record<string, string[]> = {
   postgresql: ['CMD-SHELL', 'pg_isready'],
   mysql: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost'],
-  mariadb: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost'],
+  mariadb: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized'],
   mongodb: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"],
   redis: ['CMD', 'redis-cli', 'ping'],
 };
@@ -92,6 +92,17 @@ function renderHealthcheckFragment(test: string[], hc?: HealthCheck): string {
   ].join('\n');
 }
 
+function defaultHealthcheckTest(type: string, version?: string): string[] {
+  // MongoDB images below 5 ship the legacy `mongo` shell; `mongosh` only exists from 5 on.
+  if (type === 'mongodb' && version) {
+    const major = Number.parseInt(version, 10);
+    if (!Number.isNaN(major) && major < 5) {
+      return ['CMD', 'mongo', '--eval', "db.adminCommand('ping')"];
+    }
+  }
+  return DB_HEALTHCHECK_TESTS[type];
+}
+
 /**
  * Build a healthcheck YAML fragment (indented) for a service.
  * Resolution order:
@@ -109,7 +120,8 @@ function buildHealthcheckForService(
   serviceName: string,
   serviceType: string,
   healthChecks: HealthCheck[] | undefined,
-  allowTypeDefault: boolean
+  allowTypeDefault: boolean,
+  version?: string
 ): string | undefined {
   const matched = healthChecks?.find(
     (h) => h.name === serviceName || h.type === serviceType
@@ -121,13 +133,13 @@ function buildHealthcheckForService(
     return renderHealthcheckFragment(['CMD-SHELL', matched.test.replace(/\$/g, '$$$$')], matched);
   }
 
-  if (matched && DB_HEALTHCHECK_TESTS[matched.type]) {
-    return renderHealthcheckFragment(DB_HEALTHCHECK_TESTS[matched.type], matched);
+  if (matched && defaultHealthcheckTest(matched.type, version)) {
+    return renderHealthcheckFragment(defaultHealthcheckTest(matched.type, version), matched);
   }
 
   if (!allowTypeDefault) return undefined;
 
-  const test = DB_HEALTHCHECK_TESTS[serviceType];
+  const test = defaultHealthcheckTest(serviceType, version);
   if (!test) return undefined;
   return renderHealthcheckFragment(test, matched);
 }
@@ -189,7 +201,7 @@ function databaseToComposeService(
     if (passwordRef !== undefined && passwordKeys.includes(key)) composeEnv[key] = passwordRef;
   }
 
-  const healthcheck = buildHealthcheckForService(db.name ?? name, db.type, healthChecks, true);
+  const healthcheck = buildHealthcheckForService(db.name ?? name, db.type, healthChecks, true, db.version);
 
   return {
     name,
