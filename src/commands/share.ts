@@ -1,6 +1,7 @@
 import * as path from 'path';
+import { stat } from 'fs/promises';
 import * as yaml from 'js-yaml';
-import { findProjectRoot, loadConfigOrPromptInit, loadRawConfig, loadEnvFile } from '../core/config/loader';
+import { findProjectRoot, loadConfigOrPromptInit, loadRawConfig, loadEnvFile, assertConfigMapping } from '../core/config/loader';
 import { DevEnvConfig, DevEnvConfigSchema } from '../types/config';
 import { fileExists, readFile, writeFile } from '../utils/file-ops';
 import { logger } from '../utils/logger';
@@ -240,6 +241,10 @@ export async function runShareImport(filePath: string, options: ShareImportOptio
     throw new Error(`File not found: ${filePath}`);
   }
 
+  if ((await stat(filePath)).isDirectory()) {
+    throw new Error(`${filePath} is a directory. Specify a configuration file instead.`);
+  }
+
   const content = await readFile(filePath);
   let raw: unknown;
   try {
@@ -248,6 +253,8 @@ export async function runShareImport(filePath: string, options: ShareImportOptio
     const msg = e instanceof Error ? e.message : String(e);
     throw new Error(`Invalid YAML in ${filePath}: ${msg}`);
   }
+
+  assertConfigMapping(raw, filePath, true);
 
   const parsed = DevEnvConfigSchema.safeParse(raw);
   if (!parsed.success) {
