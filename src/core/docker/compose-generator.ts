@@ -50,10 +50,20 @@ const DB_DATA_DIRS: Record<string, string> = {
 const DB_HEALTHCHECK_TESTS: Record<string, string[]> = {
   postgresql: ['CMD-SHELL', 'pg_isready'],
   mysql: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost'],
-  mariadb: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost'],
+  mariadb: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized'],
   mongodb: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"],
   redis: ['CMD', 'redis-cli', 'ping'],
 };
+
+function defaultDbHealthcheck(serviceType: string, version?: string): string[] | undefined {
+  if (serviceType === 'mongodb') {
+    const match = version?.trim().match(/^v?(\d+)/);
+    const major = match ? Number(match[1]) : undefined;
+    const cli = major !== undefined && major < 5 ? 'mongo' : 'mongosh';
+    return ['CMD', cli, '--eval', "db.adminCommand('ping')"];
+  }
+  return DB_HEALTHCHECK_TESTS[serviceType];
+}
 
 /**
  * Render one `KEY=value` environment entry as a double-quoted YAML scalar.
@@ -109,7 +119,8 @@ function buildHealthcheckForService(
   serviceName: string,
   serviceType: string,
   healthChecks: HealthCheck[] | undefined,
-  allowTypeDefault: boolean
+  allowTypeDefault: boolean,
+  version?: string
 ): string | undefined {
   const matched = healthChecks?.find(
     (h) => h.name === serviceName || h.type === serviceType
@@ -122,12 +133,12 @@ function buildHealthcheckForService(
   }
 
   if (matched && DB_HEALTHCHECK_TESTS[matched.type]) {
-    return renderHealthcheckFragment(DB_HEALTHCHECK_TESTS[matched.type], matched);
+    return renderHealthcheckFragment(defaultDbHealthcheck(matched.type, version)!, matched);
   }
 
   if (!allowTypeDefault) return undefined;
 
-  const test = DB_HEALTHCHECK_TESTS[serviceType];
+  const test = defaultDbHealthcheck(serviceType, version);
   if (!test) return undefined;
   return renderHealthcheckFragment(test, matched);
 }
@@ -189,7 +200,7 @@ function databaseToComposeService(
     if (passwordRef !== undefined && passwordKeys.includes(key)) composeEnv[key] = passwordRef;
   }
 
-  const healthcheck = buildHealthcheckForService(db.name ?? name, db.type, healthChecks, true);
+  const healthcheck = buildHealthcheckForService(db.name ?? name, db.type, healthChecks, true, db.version);
 
   return {
     name,

@@ -136,18 +136,48 @@ describe('compose-generator', () => {
     });
 
     it('includes healthcheck for mariadb and mongodb when in config', () => {
+      const yaml = require('js-yaml');
       const config = {
         name: 'app',
         databases: [
-          { type: 'mariadb' as const, port: 3306, host: 'localhost' },
+          { type: 'mariadb' as const, version: '11', port: 3306, host: 'localhost' },
           { type: 'mongodb' as const, port: 27017, host: 'localhost' },
         ],
         docker: { network_name: 'dev-network' },
       } as DevEnvConfig;
       const content = generateComposeContent(config, templatesDir);
-      expect(content).toContain('healthcheck:');
-      expect(content).toMatch(/mysqladmin|mongosh/);
+      const doc = yaml.load(content) as any;
+      expect(doc.services.mariadb_1.healthcheck.test).toEqual([
+        'CMD',
+        'healthcheck.sh',
+        '--connect',
+        '--innodb_initialized',
+      ]);
+      expect(content).not.toContain('mysqladmin');
+      expect(doc.services.mongodb_2.healthcheck.test).toEqual([
+        'CMD',
+        'mongosh',
+        '--eval',
+        "db.adminCommand('ping')",
+      ]);
       expect(content).toContain('interval: "10s"');
+    });
+
+    it('uses mongo for mongodb 4.x and mongosh for 5+ or unpinned', () => {
+      const yaml = require('js-yaml');
+      const config = {
+        name: 'app',
+        databases: [
+          { type: 'mongodb' as const, name: 'mongo4', version: '4.4', port: 27017, host: 'localhost' },
+          { type: 'mongodb' as const, name: 'mongo5', version: '5.0', port: 27018, host: 'localhost' },
+          { type: 'mongodb' as const, name: 'mongoLatest', port: 27019, host: 'localhost' },
+        ],
+        docker: { network_name: 'dev-network' },
+      } as DevEnvConfig;
+      const doc = yaml.load(generateComposeContent(config, templatesDir)) as any;
+      expect(doc.services.mongo4.healthcheck.test[1]).toBe('mongo');
+      expect(doc.services.mongo5.healthcheck.test[1]).toBe('mongosh');
+      expect(doc.services.mongoLatest.healthcheck.test[1]).toBe('mongosh');
     });
 
     it('deduplicates service names when databases would collide', () => {
