@@ -8,6 +8,7 @@ import { exitOnCancel, isInteractive } from '../../utils/prompt';
 import { DevEnvConfig, DevEnvConfigSchema } from '../../types/config';
 import { resolvePath } from '../../utils/platform';
 import { runInit } from '../../commands/init';
+import { ENV_REFERENCE } from './env-reference';
 import { findUnknownKeys, formatUnknownKey } from './unknown-keys';
 
 export async function loadEnvFile(projectRoot: string): Promise<void> {
@@ -20,9 +21,6 @@ export async function loadEnvFile(projectRoot: string): Promise<void> {
     logger.debug(`No .env file found at ${envPath}`);
   }
 }
-
-// `$${VAR}` (escape) | `${VAR}` / `${VAR:-default}`
-const ENV_REFERENCE = /\$\$\{([^}]*)\}|\$\{([^}]+)\}/g;
 
 /**
  * Expand `${VAR}` references in a single pass.
@@ -234,7 +232,7 @@ export async function loadConfigOrPromptInit(
     throw new Error(baseMsg);
   }
 
-  await runInit(projectRoot);
+  if (await runInit(projectRoot) === 'cancelled') exitOnCancel();
   return loadConfig(projectRoot);
 }
 

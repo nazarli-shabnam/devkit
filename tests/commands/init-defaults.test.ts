@@ -83,7 +83,7 @@ describe('wizard end to end', () => {
   const readConfig = async (): Promise<ReturnType<typeof DevEnvConfigSchema.parse>> =>
     DevEnvConfigSchema.parse(yaml.load(await fs.readFile(path.join(root, '.dev-env.yml'), 'utf-8')));
   const postgres = ['postgresql', 'main', '16', 5432, '${DB_USER}', '${DB_PASSWORD}', 'myapp'];
-  const tail = [false, false, false, false, false, false]; // migrations, seed, more dbs, services, env, docker
+  const tail = [false, false, false, false, false, false, true]; // migrations, seed, more dbs, services, env, docker, write
 
   beforeEach(async () => {
     jest.spyOn(logger, 'info').mockImplementation();
@@ -123,7 +123,7 @@ describe('wizard end to end', () => {
   });
 
   it('a redis service does not get rabbitmq ports', async () => {
-    prompts.inject([...common, false, true, 'redis', '7', 6379, false, false, false]);
+    prompts.inject([...common, false, true, 'redis', '7', 6379, false, false, false, true]);
     await runInit(root);
     const service = (await readConfig()).services[0];
     expect(service).toMatchObject({ type: 'redis', version: '7', port: 6379 });

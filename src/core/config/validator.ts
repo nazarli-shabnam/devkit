@@ -1,5 +1,6 @@
 import { DevEnvConfig, DevEnvConfigSchema } from '../../types/config';
 import { logger } from '../../utils/logger';
+import { ENV_REFERENCE } from './env-reference';
 import { effectiveDbPort } from './defaults';
 
 /**
@@ -25,8 +26,12 @@ export function validateConfig(config: any): DevEnvConfig {
  * Check for common configuration issues and warn
  */
 function isLiteralSecret(value: string | undefined): boolean {
-  // A real secret is a non-empty string that is not an unresolved ${VAR} placeholder.
-  return !!value && !value.includes('${');
+  if (!value) return false;
+  // Only unescaped references are expanded by the loader.
+  for (const match of value.matchAll(ENV_REFERENCE)) {
+    if (match[2] !== undefined) return false;
+  }
+  return true;
 }
 
 const SECRET_KEY_WORDS = ['password', 'secret', 'token', 'key', 'pass', 'auth', 'apikey'];

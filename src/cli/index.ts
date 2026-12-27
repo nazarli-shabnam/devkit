@@ -2,6 +2,7 @@
 
 import { Command } from 'commander';
 import { logger } from '../utils/logger';
+import { exitOnCancel } from '../utils/prompt';
 import { detectOS } from '../utils/platform';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -55,7 +56,9 @@ program
         process.exit(1);
       }
       const projectRoot = await findProjectRoot();
-      await runInit(projectRoot);
+      if (await runInit(projectRoot) === 'cancelled') {
+        exitOnCancel();
+      }
     } catch (err: unknown) {
       logger.error((err as Error).message ?? 'Init failed');
       process.exit(1);
