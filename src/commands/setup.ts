@@ -4,6 +4,7 @@ import { checkConfigWarnings } from '../core/config/validator';
 import type { DevEnvConfig, Dependency } from '../types/config';
 import { logger } from '../utils/logger';
 import { exec } from '../utils/exec';
+import { assertWorkingDirectory } from '../utils/file-ops';
 
 export interface SetupOptions {
   skipDeps?: boolean;
@@ -42,6 +43,7 @@ async function runDependency(
   assertCommand(dep.command);
 
   if (dryRun) {
+    await assertWorkingDirectory(cwd, { dryRun });
     logger.info(`[dry-run] Would run in ${dep.path}: ${dep.command}`);
     return;
   }
@@ -80,6 +82,7 @@ export async function runSetup(options: SetupOptions = {}): Promise<void> {
           const cwd = path.resolve(projectRoot, mig.path);
           assertCommand(mig.command);
           if (dryRun) {
+            await assertWorkingDirectory(cwd, { dryRun });
             logger.info(`[dry-run] Would run migration in ${mig.path}: ${mig.command}`);
           } else {
             logger.step(`Running migration in ${mig.path}...`);
@@ -95,6 +98,7 @@ export async function runSetup(options: SetupOptions = {}): Promise<void> {
         logger.step(`Running seed (${db.type}) in ${seedPath}...`);
         await runCommand(db.seed.command, cwd, env);
       } else if (db.seed && dryRun) {
+        await assertWorkingDirectory(path.resolve(projectRoot, db.seed.path ?? '.'), { dryRun });
         logger.info(`[dry-run] Would run seed in ${db.seed.path ?? '.'}: ${db.seed.command}`);
       }
     }

@@ -11,6 +11,22 @@ export async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
+export async function assertWorkingDirectory(cwd: string, { dryRun = false } = {}): Promise<void> {
+  const hint = 'Check the "path" setting of this command in .dev-env.yml.';
+  const isDirectory = await fs.stat(cwd).then(stat => stat.isDirectory(), (error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') {
+      // A previous setup step may create this directory, but a preview never runs it.
+      if (dryRun) return true;
+      throw new Error(`Working directory not found: ${cwd}. ${hint}`);
+    }
+    if (error.code === 'ENOTDIR') return false;
+    throw error;
+  });
+  if (!isDirectory) {
+    throw new Error(`Working directory is not a directory: ${cwd}. ${hint}`);
+  }
+}
+
 export async function readFile(filePath: string): Promise<string> {
   try {
     return await fs.readFile(filePath, 'utf-8');

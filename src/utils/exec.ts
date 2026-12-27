@@ -1,6 +1,6 @@
 import type { ExecaReturnValue } from 'execa';
 import { logger } from './logger';
-import { fileExists } from './file-ops';
+import { assertWorkingDirectory } from './file-ops';
 import { isWindows } from './platform';
 
 export interface ExecOptions {
@@ -33,9 +33,7 @@ export async function exec(
 
   // Node reports a missing cwd as ENOENT for the *command* ("spawn npm ENOENT"), which sends people
   // looking for a missing tool. Say what is actually wrong.
-  if (cwd && !(await fileExists(cwd))) {
-    throw new Error(`Working directory not found: ${cwd}. Check the "path" setting of this command in .dev-env.yml.`);
-  }
+  if (cwd) await assertWorkingDirectory(cwd);
 
   const execa = await getExeca();
   try {
