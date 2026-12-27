@@ -14,7 +14,7 @@ npm install -g dev-env-kit
 
 This gives you the `envkit` command (also available as `dev-env-kit`). If your shell can't find it afterward, run `envkit path-setup` once.
 
-## Quick start
+## Quick start guide
 
 ```bash
 envkit init               # answer a few questions to create .dev-env.yml
