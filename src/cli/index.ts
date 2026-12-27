@@ -2,6 +2,7 @@
 
 import { Command } from 'commander';
 import { logger } from '../utils/logger';
+import { exitOnCancel } from '../utils/prompt';
 import { detectOS } from '../utils/platform';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -56,7 +57,7 @@ program
       }
       const projectRoot = await findProjectRoot();
       if (await runInit(projectRoot) === 'cancelled') {
-        logger.info('Cancelled. No files were changed.');
+        exitOnCancel();
       }
     } catch (err: unknown) {
       logger.error((err as Error).message ?? 'Init failed');

@@ -1,3 +1,4 @@
+import { spawnSync } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs-extra';
 import * as yaml from 'js-yaml';
@@ -104,6 +105,22 @@ describe('init wizard (runInit)', () => {
     'cache-app', '1.0.0', false, true, 'redis', 'cache', '7', 6379, password,
     false, false, false, false, false, true,
   ];
+
+  it('returns 130 to the shell when standalone init is declined at review', async () => {
+    const file = path.join(tempDir, '.dev-env.yml');
+    await fs.writeFile(file, 'name: original\n');
+    const cli = path.resolve(__dirname, '../../dist/cli/index.js');
+    const script = `
+      process.stdin.isTTY = process.stdout.isTTY = true;
+      require(${JSON.stringify(require.resolve('prompts'))}).inject(${JSON.stringify([true, ...minimal, false])});
+      process.argv = [process.execPath, ${JSON.stringify(cli)}, 'init'];
+      require(process.argv[1]);
+    `;
+    const result = spawnSync(process.execPath, ['-e', script], { cwd: tempDir, encoding: 'utf8', timeout: 10000 });
+    expect(result.status).toBe(130);
+    expect(result.stdout + result.stderr).toContain('Cancelled');
+    expect(await fs.readFile(file, 'utf8')).toBe('name: original\n');
+  });
 
   it('stops before preview when overwrite is declined', async () => {
     const file = path.join(tempDir, '.dev-env.yml');
