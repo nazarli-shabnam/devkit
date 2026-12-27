@@ -157,7 +157,7 @@ describe('review fixes', () => {
     });
 
     it('stores the service type in lowercase (Docker image names must be lowercase)', async () => {
-      prompts.inject(['svc', '1.0.0', false, false, true, 'RabbitMQ', '3.12', 5672, 15672, false, false, false]);
+      prompts.inject(['svc', '1.0.0', false, false, true, 'RabbitMQ', '3.12', 5672, 15672, false, false, false, true]);
       await runInit(root);
       const text = await fs.readFile(path.join(root, '.dev-env.yml'), 'utf-8');
       expect(text).toContain('type: rabbitmq');
@@ -175,7 +175,7 @@ describe('review fixes', () => {
         'app', '1.0.0', false,
         true, 'postgresql', 'main', '16', 5432, '${DB_USER}', '${DB_PASSWORD}', 'myapp',
         false, false, false, false, false, false,
-        true,
+        true, true, // write config, create example
       ]);
       await runInit(root);
       expect(await fs.readFile(path.join(root, '.env.example'), 'utf-8')).toBe('KEEP=me\n');

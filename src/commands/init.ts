@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs-extra';
 import * as yaml from 'js-yaml';
 import prompts from 'prompts';
+import { checkConfigWarnings } from '../core/config/validator';
 import { fileExists, readJson, writeFile } from '../utils/file-ops';
 import { logger } from '../utils/logger';
 import { exitOnCancel, isInteractive as terminalAvailable } from '../utils/prompt';
@@ -67,7 +68,7 @@ export function databasePrompts(type: Database['type']): prompts.PromptObject[] 
     list.push({ type: 'text', name: 'user', message: 'User (use ${DB_USER} for .env)', initial: '${DB_USER}' });
   }
   if (d.password) {
-    list.push({ type: 'text', name: 'password', message: 'Password (use ${DB_PASSWORD} for .env)', initial: '${DB_PASSWORD}' });
+    list.push({ type: 'password', name: 'password', message: 'Password (Enter for ${DB_PASSWORD} from .env)', initial: '${DB_PASSWORD}' });
   }
   if (d.database) {
     list.push({ type: 'text', name: 'database', message: 'Database name', initial: 'myapp' });
@@ -349,11 +350,43 @@ export async function runInit(projectRoot: string): Promise<void> {
   }
 
   const config = await runWizard(projectRoot);
+  // Only the preview is redacted. Keep the original config for writing.
+  const preview = {
+    ...config,
+    databases: config.databases?.map(db =>
+      db.password && !/^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(db.password)
+        ? { ...db, password: '[REDACTED]' }
+        : db
+    ),
+  };
+  logger.output(yaml.dump(preview, { lineWidth: -1 }));
+  checkConfigWarnings(preview);
+  const review = await prompts(
+    { type: 'confirm', name: 'value', message: 'Write .dev-env.yml?', initial: false },
+    { onCancel: exitOnCancel }
+  );
+  if (!review.value) {
+    logger.info('Cancelled. No files were changed.');
+    return;
+  }
+
   const yamlContent = yaml.dump(config, { lineWidth: -1 });
   await writeFile(configPath, yamlContent);
   logger.success(`Created ${configPath}`);
 
   await offerEnvExample(projectRoot, yamlContent);
+
+  const steps = [];
+  const variables = referencedVariables(yamlContent);
+  if (variables.length) steps.push(`Set ${variables.join(', ')} in .env`);
+  const hasServices = config.services?.length || config.databases?.some(db => db.type !== 'sqlite');
+  if (config.docker?.enabled && hasServices) {
+    const file = config.docker.output_file.trim();
+    const flag = file && file !== 'docker-compose.yml' ? ` -f "${file}"` : '';
+    steps.push('envkit generate', `docker compose${flag} up -d --wait`);
+  }
+  steps.push('envkit setup');
+  logger.info(['Next steps:', ...steps].join('\n'));
 }
 
 /** Names of the `${VAR}` references in a config, in order of first use. */
