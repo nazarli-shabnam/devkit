@@ -167,6 +167,14 @@ describe('init wizard (runInit)', () => {
     expect(logger.info).toHaveBeenCalledWith(expect.stringMatching(/\.env[\s\S]*envkit generate[\s\S]*envkit setup/));
   });
 
+  it.each(['literal${suffix', '$${ESCAPED}', '${}'])('warns for literal password %s before confirmation', async secret => {
+    prompts.inject([...redis(secret), false]);
+    await runInit(tempDir);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Hardcoded secrets'));
+    expect(logger.output).not.toHaveBeenCalledWith(expect.stringContaining(secret));
+    expect(await fs.readdir(tempDir)).toEqual([]);
+  });
+
   it('does not flag a password composed of two environment references', async () => {
     const password = '${DB_PASSWORD}${DB_PASSWORD_SUFFIX}';
     prompts.inject([...redis(password), true, false]);
