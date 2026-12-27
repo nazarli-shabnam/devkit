@@ -4,6 +4,7 @@ import prompts from 'prompts';
 import { runInit } from '../../../src/commands/init';
 import { loadConfig, loadConfigOrPromptInit, loadEnvFile, resolveEnvVars, findProjectRoot } from '../../../src/core/config/loader';
 import { logger } from '../../../src/utils/logger';
+import * as fileOps from '../../../src/utils/file-ops';
 
 jest.mock('prompts', () => jest.fn());
 jest.mock('../../../src/commands/init', () => ({
@@ -223,6 +224,18 @@ describe('config loader', () => {
   });
 
   describe('findProjectRoot', () => {
+    it.each(['.dev-env.yml', 'package.json'])('finds %s at the filesystem root', async (file) => {
+      const root = path.parse(tempDir).root;
+      const exists = jest.spyOn(fileOps, 'fileExists').mockImplementation(async (candidate) =>
+        candidate === path.join(root, file)
+      );
+      try {
+        expect(await findProjectRoot(path.join(root, 'sub'))).toBe(root);
+      } finally {
+        exists.mockRestore();
+      }
+    });
+
     it('returns directory containing .dev-env.yml', async () => {
       const subDir = path.join(tempDir, 'a', 'b', 'c');
       await fs.ensureDir(subDir);

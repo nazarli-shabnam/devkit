@@ -255,7 +255,7 @@ function resolveEnvVarsInConfig(obj: any, localEnv: Record<string, string>): any
 
 const PROJECT_MARKERS = ['package.json', 'requirements.txt', 'Cargo.toml', 'go.mod'];
 
-/** Directories from `start` up to (excluding) the filesystem root. */
+/** Directories from `start` up to and including the filesystem root. */
 function* ancestors(start: string): Generator<string> {
   let currentPath = resolvePath(start);
   const root = path.parse(currentPath).root;
@@ -263,6 +263,7 @@ function* ancestors(start: string): Generator<string> {
     yield currentPath;
     currentPath = path.dirname(currentPath);
   }
+  yield root;
 }
 
 /**
