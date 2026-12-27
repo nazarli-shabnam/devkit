@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as yaml from 'js-yaml';
-import { findProjectRoot, loadConfigOrPromptInit, loadRawConfig, loadEnvFile } from '../core/config/loader';
+import { findProjectRoot, loadConfigOrPromptInit, loadRawConfig, loadEnvFile, parseConfigYaml } from '../core/config/loader';
 import { DevEnvConfig, DevEnvConfigSchema } from '../types/config';
 import { fileExists, readFile, writeFile } from '../utils/file-ops';
 import { logger } from '../utils/logger';
@@ -243,7 +243,7 @@ export async function runShareImport(filePath: string, options: ShareImportOptio
   const content = await readFile(filePath);
   let raw: unknown;
   try {
-    raw = yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
+    raw = parseConfigYaml(content);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     throw new Error(`Invalid YAML in ${filePath}: ${msg}`);
