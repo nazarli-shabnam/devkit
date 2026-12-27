@@ -55,7 +55,9 @@ program
         process.exit(1);
       }
       const projectRoot = await findProjectRoot();
-      await runInit(projectRoot);
+      if (await runInit(projectRoot) === 'cancelled') {
+        logger.info('Cancelled. No files were changed.');
+      }
     } catch (err: unknown) {
       logger.error((err as Error).message ?? 'Init failed');
       process.exit(1);

@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs-extra';
 import * as yaml from 'js-yaml';
 import prompts from 'prompts';
+import { loadConfigOrPromptInit } from '../../src/core/config/loader';
 import { runInit } from '../../src/commands/init';
 import { DevEnvConfigSchema } from '../../src/types/config';
 import { logger } from '../../src/utils/logger';
@@ -164,6 +165,23 @@ describe('init wizard (runInit)', () => {
     expect(logger.output).toHaveBeenCalledWith(expect.stringContaining('${DB_PASSWORD}'));
     expect(await fs.readFile(path.join(tempDir, '.env.example'), 'utf8')).toContain('DB_PASSWORD=');
     expect(logger.info).toHaveBeenCalledWith(expect.stringMatching(/\.env[\s\S]*envkit generate[\s\S]*envkit setup/));
+  });
+
+  it('does not flag a password composed of two environment references', async () => {
+    const password = '${DB_PASSWORD}${DB_PASSWORD_SUFFIX}';
+    prompts.inject([...redis(password), true, false]);
+    await runInit(tempDir);
+    expect(logger.warn).not.toHaveBeenCalled();
+    const text = await fs.readFile(path.join(tempDir, '.dev-env.yml'), 'utf8');
+    expect(text).toContain(password);
+  });
+
+  it('stops implicit init without loading a missing file when review is declined', async () => {
+    jest.spyOn(process, 'exit').mockImplementation(() => { throw new Error('cancelled'); });
+    prompts.inject(['y', ...minimal, false]);
+    await expect(loadConfigOrPromptInit(tempDir)).rejects.toThrow('cancelled');
+    expect(process.exit).toHaveBeenCalledWith(130);
+    expect(await fs.readdir(tempDir)).toEqual([]);
   });
 
   it('omits Docker steps when disabled', async () => {

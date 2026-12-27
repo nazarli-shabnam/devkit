@@ -234,7 +234,7 @@ export async function loadConfigOrPromptInit(
     throw new Error(baseMsg);
   }
 
-  await runInit(projectRoot);
+  if (await runInit(projectRoot) === 'cancelled') exitOnCancel();
   return loadConfig(projectRoot);
 }
 

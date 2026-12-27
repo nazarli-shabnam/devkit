@@ -331,7 +331,7 @@ async function runWizard(projectRoot: string): Promise<DevEnvConfig> {
  * Run the init wizard and write `.dev-env.yml` in the project root.
  * Exported for use by the CLI and by loadConfigOrPromptInit.
  */
-export async function runInit(projectRoot: string): Promise<void> {
+export async function runInit(projectRoot: string): Promise<'cancelled' | void> {
   if (!isInteractive()) {
     logger.error('No config found. Run `envkit init` in a terminal to create one.');
     throw new Error('Not in an interactive terminal. Run `envkit init` in a terminal to create a config file.');
@@ -360,15 +360,12 @@ export async function runInit(projectRoot: string): Promise<void> {
     ),
   };
   logger.output(yaml.dump(preview, { lineWidth: -1 }));
-  checkConfigWarnings(preview);
+  checkConfigWarnings(config);
   const review = await prompts(
     { type: 'confirm', name: 'value', message: 'Write .dev-env.yml?', initial: false },
     { onCancel: exitOnCancel }
   );
-  if (!review.value) {
-    logger.info('Cancelled. No files were changed.');
-    return;
-  }
+  if (!review.value) return 'cancelled';
 
   const yamlContent = yaml.dump(config, { lineWidth: -1 });
   await writeFile(configPath, yamlContent);
