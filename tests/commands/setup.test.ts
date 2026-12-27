@@ -33,6 +33,36 @@ describe('setup command', () => {
     await expect(runSetup({ dryRun: true })).rejects.toThrow(/Configuration file not found|\.dev-env\.yml/);
   });
 
+  it.each([
+    'dependencies:\n  - {type: custom, command: echo hi, path: package.json}',
+    'databases:\n  - type: postgresql\n    migrations:\n      - {command: echo hi, path: package.json}',
+    'databases:\n  - type: postgresql\n    seed: {command: echo hi, path: package.json}',
+  ])('rejects a file path in dry-run: %s', async (config) => {
+    await fs.writeFile(path.join(tempDir, 'package.json'), '{}');
+    await fs.writeFile(path.join(tempDir, '.dev-env.yml'), `name: setup-test\n${config}`);
+    process.chdir(tempDir);
+
+    await expect(runSetup({ dryRun: true })).rejects.toThrow(
+      /Working directory is not a directory: .*package\.json/
+    );
+    expect(execFn).not.toHaveBeenCalled();
+  });
+
+  it('can still preview a directory that an earlier command will create', async () => {
+    await fs.writeFile(
+      path.join(tempDir, '.dev-env.yml'),
+      [
+        'name: setup-test',
+        'dependencies:',
+        '  - {type: custom, command: mkdir generated, path: .}',
+        '  - {type: custom, command: echo hi, path: generated}',
+      ].join('\n')
+    );
+    process.chdir(tempDir);
+    await runSetup({ dryRun: true });
+    expect(execFn).not.toHaveBeenCalled();
+  });
+
   it('runs dry-run without executing commands when config is valid', async () => {
     await fs.writeFile(
       path.join(tempDir, '.dev-env.yml'),

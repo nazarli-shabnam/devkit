@@ -11,6 +11,13 @@ import { logger, LogLevel } from '../../src/utils/logger';
 describe('exec: missing working directory', () => {
   beforeEach(() => mockExeca.mockReset());
 
+  it('rejects a file as the working directory before spawning', async () => {
+    await expect(exec('echo', ['hi'], { cwd: __filename })).rejects.toThrow(
+      `Working directory is not a directory: ${__filename}`
+    );
+    expect(mockExeca).not.toHaveBeenCalled();
+  });
+
   it('says the directory is missing instead of a misleading spawn ENOENT, and never spawns', async () => {
     const missing = path.join(os.tmpdir(), `devkit-missing-${Date.now()}`, 'nope');
     await expect(exec('npm', ['install'], { cwd: missing })).rejects.toThrow(
