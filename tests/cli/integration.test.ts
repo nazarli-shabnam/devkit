@@ -1,4 +1,5 @@
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
+import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs-extra';
 
@@ -16,6 +17,27 @@ function runCli(args: string[], cwd?: string): string {
 }
 
 describe('CLI integration', () => {
+  it.each(['validate', 'setup', 'generate'])('%s suggests corrections for misspelled required keys', (command) => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'devkit-required-keys-'));
+    try {
+      fs.writeFileSync(path.join(cwd, '.dev-env.yml'), [
+        'name: t',
+        'databases: [{tpye: redis}]',
+        'dependencies: [{type: npm, comand: npm i}]',
+      ].join('\n'));
+      const args = command === 'validate' ? [command] : [command, '--dry-run'];
+      const result = spawnSync(process.execPath, [cliDist, ...args], { cwd, encoding: 'utf8' });
+      expect(result.status).toBe(1);
+      const output = result.stdout + result.stderr;
+      expect(output).toContain('databases.0.type: Required');
+      expect(output).toContain('dependencies.0.command: Required');
+      expect(output).toMatch(/"tpye".*Did you mean "type"/);
+      expect(output).toMatch(/"comand".*Did you mean "command"/);
+    } finally {
+      fs.removeSync(cwd);
+    }
+  });
+
   it('--version prints version', () => {
     const out = runCli(['--version']);
     expect(out).toMatch(/\d+\.\d+\.\d+/);
