@@ -70,7 +70,8 @@ docker:
 ### Variables
 
 - `${VAR}` is replaced from `.env`, your shell, or the config's own `env:` block (the block wins).
-- `${VAR:-fallback}` uses `fallback` when `VAR` is unset or empty.
+- `${VAR:-fallback}` uses literal `fallback` text when `VAR` is unset or empty.
+- Names use ASCII letters, digits, and underscores, and cannot start with a digit. Other shell operators (e.g. `${VAR:?message}`) and nested defaults (e.g. `${A:-${B}}`) are not supported.
 - `$${VAR}` writes a literal `${VAR}` (for example in a healthcheck `test` that the container's shell should expand).
 - Numeric fields such as `port` accept variables too (`port: ${DB_PORT}`).
 - Quote versions (`version: "3.10"`): YAML reads an unquoted `3.10` as the number `3.1`.

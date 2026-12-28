@@ -57,6 +57,15 @@ export function resolveEnvVars(
       const name = separator === -1 ? reference : reference.slice(0, separator);
       const fallback = separator === -1 ? undefined : reference.slice(separator + 2);
 
+      // The match ends at the first closing brace. Reject an inner reference rather
+      // than resolving a partial default and leaving its closing brace in the result.
+      if (reference.includes('${')) {
+        throw new Error('Nested environment references are not supported. Use a literal default in ${VAR:-default}.');
+      }
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+        throw new Error('Unsupported environment interpolation. Use ${VAR} or ${VAR:-default} with a shell variable name.');
+      }
+
       const defined = Object.prototype.hasOwnProperty.call(env, name) && !stack.includes(name);
       const resolved: string | undefined = defined ? expand(env[name], [...stack, name]) : process.env[name];
 
