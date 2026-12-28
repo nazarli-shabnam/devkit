@@ -24,9 +24,13 @@ export function validateConfig(config: any): DevEnvConfig {
 /**
  * Check for common configuration issues and warn
  */
-function isLiteralSecret(value: string | undefined): boolean {
-  // A real secret is a non-empty string that is not an unresolved ${VAR} placeholder.
-  return !!value && !value.includes('${');
+function isLiteralSecret(value: unknown): boolean {
+  // A real secret is a non-empty scalar value that is not an unresolved ${VAR}
+  // placeholder. Raw YAML scalars can be numbers or booleans even though the
+  // schema normalizes env values to strings.
+  if (value === null || value === undefined) return false;
+  const text = String(value);
+  return text.length > 0 && !text.includes('${');
 }
 
 const SECRET_KEY_WORDS = ['password', 'secret', 'token', 'key', 'pass', 'auth', 'apikey'];

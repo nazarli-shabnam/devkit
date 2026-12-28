@@ -117,6 +117,18 @@ describe('config loader', () => {
       expect(config.dependencies![0].type).toBe('npm');
     });
 
+    it('interpolates a scalar env value before schema coercion', async () => {
+      await fs.writeFile(
+        path.join(tempDir, '.dev-env.yml'),
+        'name: app\nenv:\n  APP_PORT: 3000\n  URL: http://localhost:${APP_PORT:-8080}\n'
+      );
+      delete process.env.APP_PORT;
+
+      const config = await loadConfig(tempDir);
+      expect(config.env.APP_PORT).toBe('3000');
+      expect(config.env.URL).toBe('http://localhost:3000');
+    });
+
     it('throws on invalid YAML and message mentions config file and syntax', async () => {
       await fs.writeFile(path.join(tempDir, '.dev-env.yml'), 'invalid: yaml: [[[');
 
