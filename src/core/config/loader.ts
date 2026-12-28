@@ -130,11 +130,12 @@ export async function loadConfig(projectRoot: string = process.cwd()): Promise<D
     );
   }
 
+  let rawConfig: unknown;
   try {
     await loadEnvFile(projectRoot);
 
     const content = await readFile(configPath);
-    const rawConfig = yaml.load(content, { schema: yaml.DEFAULT_SCHEMA }) as any;
+    rawConfig = yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
 
     // Say what is wrong with the file itself, not a bare schema error for the root.
     if (rawConfig === undefined || rawConfig === null) {
@@ -159,12 +160,16 @@ export async function loadConfig(projectRoot: string = process.cwd()): Promise<D
     return config;
   } catch (error: any) {
     if (error.name === 'ZodError') {
-      const issues = error.issues.map((issue: any) => 
+      const issues = error.issues.map((issue: any) =>
         `  - ${issue.path.join('.')}: ${issue.message}`
-      ).join('\n');
+      );
+      // validate silences loader warnings, so include typo hints in the error itself.
+      for (const key of findUnknownKeys(rawConfig)) {
+        if (key.suggestion) issues.push(`  - ${formatUnknownKey(key)}`);
+      }
 
       throw new Error(
-        `Invalid configuration file:\n${issues}\n` +
+        `Invalid configuration file:\n${issues.join('\n')}\n` +
         `Please check your .dev-env.yml file.`
       );
     }
