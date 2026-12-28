@@ -11,6 +11,33 @@ const portField = () => z.preprocess(numericString, z.number().int().min(0).max(
 const countField = () => z.preprocess(numericString, z.number().int().min(0));
 
 /**
+ * Booleans, but a `${VAR}` reference always resolves to a string, and YAML leaves an
+ * unquoted `true`/`false` as a boolean. Accept the boolean and its `"true"`/`"false"` text
+ * (any case, surrounding space allowed) so a value like `persist_data: ${PERSIST:-false}`
+ * works the same as `persist_data: false`.
+ */
+const booleanField = () =>
+  z.preprocess((v) => {
+    if (typeof v === 'string') {
+      const text = v.trim().toLowerCase();
+      if (text === 'true') return true;
+      if (text === 'false') return false;
+    }
+    return v;
+  }, z.boolean());
+
+/**
+ * The `env:` block feeds child processes, whose environment is always text. Compose accepts an
+ * unquoted `PORT: 3000` or `DEBUG: true`, so accept a scalar number or boolean there too and
+ * hand the child process its string form (`"3000"`, `"true"`).
+ */
+const envValue = () =>
+  z.preprocess((v) => {
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    return v;
+  }, z.string());
+
+/**
  * Versions are strings, but YAML turns an unquoted `15` or `3.12` into a number.
  * Accept numbers (converted to text). Note an unquoted `3.10` is already `3.1` once YAML
  * has parsed it, so versions that end in a zero must still be quoted.
@@ -77,19 +104,19 @@ export type HealthCheck = z.infer<typeof HealthCheckSchema>;
 
 /** Not used by envkit (snapshots copy .dev-env.yml only); accepted so existing configs keep loading. */
 export const SnapshotConfigSchema = z.object({
-  include_databases: z.boolean().optional().default(true),
-  include_volumes: z.boolean().optional().default(true),
+  include_databases: booleanField().optional().default(true),
+  include_volumes: booleanField().optional().default(true),
   exclude_paths: z.array(z.string()).optional().default(['node_modules', '.git']),
 });
 
 export type SnapshotConfig = z.infer<typeof SnapshotConfigSchema>;
 
 export const DockerConfigSchema = z.object({
-  enabled: z.boolean().optional().default(true),
+  enabled: booleanField().optional().default(true),
   output_file: z.string().optional().default('docker-compose.yml'),
   network_name: z.string().optional().default('dev-network'),
   /** Mount a named volume for each database's data directory so data survives `docker compose down`. */
-  persist_data: z.boolean().optional().default(true),
+  persist_data: booleanField().optional().default(true),
 });
 
 export type DockerConfig = z.infer<typeof DockerConfigSchema>;
@@ -100,7 +127,7 @@ export const DevEnvConfigSchema = z.object({
   dependencies: z.array(DependencySchema).optional().default([]),
   databases: z.array(DatabaseSchema).optional().default([]),
   services: z.array(ServiceSchema).optional().default([]),
-  env: z.record(z.string()).optional().default({}),
+  env: z.record(envValue()).optional().default({}),
   health_checks: z.array(HealthCheckSchema).optional().default([]),
   snapshot: SnapshotConfigSchema.optional(),
   docker: DockerConfigSchema.optional(),

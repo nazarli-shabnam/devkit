@@ -91,6 +91,25 @@ describe('validator', () => {
       );
     });
 
+    it('does not throw and warns for numeric and boolean hardcoded env secrets', () => {
+      const numeric = {
+        name: 'app',
+        databases: [],
+        env: { API_KEY: 1234 },
+      };
+      checkConfigWarnings(numeric as unknown as DevEnvConfig);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('secrets detected'));
+
+      warnSpy.mockClear();
+      const boolean = {
+        name: 'app',
+        databases: [],
+        env: { API_KEY: true },
+      };
+      checkConfigWarnings(boolean as unknown as DevEnvConfig);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('secrets detected'));
+    });
+
     it('does not warn for benign keys containing the word "password" (e.g. env URLs)', () => {
       const config = {
         name: 'app',

@@ -82,7 +82,15 @@ function extractLocalEnv(rawConfig: unknown): Record<string, string> {
   const envBlock = (rawConfig as { env?: unknown } | null | undefined)?.env;
   if (envBlock && typeof envBlock === 'object') {
     for (const [k, v] of Object.entries(envBlock)) {
-      if (typeof v === 'string' && !v.includes('${' + k + '}')) localEnv[k] = v;
+      let text: string;
+      if (typeof v === 'string') {
+        text = v;
+      } else if (typeof v === 'number' || typeof v === 'boolean') {
+        text = String(v);
+      } else {
+        continue;
+      }
+      if (!text.includes('${' + k + '}')) localEnv[k] = text;
     }
   }
   return localEnv;
