@@ -38,13 +38,11 @@ describe('exec: missing working directory', () => {
 
 describe('logger output format', () => {
   const original = logger.getLevel();
-  let log: jest.SpyInstance;
   let warn: jest.SpyInstance;
   let errorSpy: jest.SpyInstance;
   const strip = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, '');
 
   beforeEach(() => {
-    log = jest.spyOn(console, 'log').mockImplementation();
     warn = jest.spyOn(console, 'warn').mockImplementation();
     errorSpy = jest.spyOn(console, 'error').mockImplementation();
   });
@@ -58,9 +56,9 @@ describe('logger output format', () => {
     logger.info('hello');
     logger.warn('careful');
     logger.error('broken');
-    expect(strip(log.mock.calls[0][0])).toBe('hello');
+    expect(strip(errorSpy.mock.calls[0][0])).toBe('hello');
     expect(strip(warn.mock.calls[0][0])).toBe('Warning: careful');
-    expect(strip(errorSpy.mock.calls[0][0])).toBe('Error: broken');
+    expect(strip(errorSpy.mock.calls[1][0])).toBe('Error: broken');
   });
 
   it('does not repeat a label the message already starts with', () => {
@@ -72,6 +70,6 @@ describe('logger output format', () => {
   it('keeps the timestamped, tagged format in verbose mode', () => {
     logger.setLevel(LogLevel.DEBUG);
     logger.info('hello');
-    expect(strip(log.mock.calls[0][0])).toMatch(/^\[\d{4}-\d{2}-\d{2}T[\d:.]+Z\] \[INFO\] hello$/);
+    expect(strip(errorSpy.mock.calls[0][0])).toMatch(/^\[\d{4}-\d{2}-\d{2}T[\d:.]+Z\] \[INFO\] hello$/);
   });
 });

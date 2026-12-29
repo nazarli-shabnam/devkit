@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { Command } from 'commander';
-import { logger } from '../utils/logger';
+import { logger, LogLevel } from '../utils/logger';
 import { detectOS } from '../utils/platform';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -24,6 +24,11 @@ import { runShareExport, runShareImport } from '../commands/share';
 import { runPathSetup } from '../commands/path-setup';
 import { findProjectRoot } from '../core/config/loader';
 
+// A downstream reader such as head can finish before all output is written.
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code !== 'EPIPE') throw error;
+});
+
 const program = new Command();
 
 program
@@ -33,12 +38,13 @@ program
 
 program
   .option('-v, --verbose', 'Enable verbose logging')
-  .option('-q, --quiet', 'Only print errors (requested data such as `snapshot list` is still shown)')
-  .hook('preAction', (thisCommand) => {
+  .option('-q, --quiet', 'Hide progress, keeping requested output and strict validation failures')
+  .hook('preAction', (thisCommand, action) => {
     if (thisCommand.opts().verbose) {
-      logger.setLevel(0);
+      logger.setLevel(LogLevel.DEBUG);
     } else if (thisCommand.opts().quiet) {
-      logger.setLevel(3);
+      const strict = action.name() === 'validate' && action.opts().strict;
+      logger.setLevel(strict ? LogLevel.WARN : LogLevel.ERROR);
     }
 
     const os = detectOS();

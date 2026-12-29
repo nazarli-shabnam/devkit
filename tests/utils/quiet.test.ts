@@ -23,6 +23,7 @@ describe('--quiet (level ERROR) suppresses progress and success lines', () => {
     logger.step('working');
     logger.info('fyi');
     logger.warn('careful');
+    expect(error).not.toHaveBeenCalled();
     logger.error('broken');
     expect(log).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
@@ -38,10 +39,12 @@ describe('--quiet (level ERROR) suppresses progress and success lines', () => {
   it('shows success and step at the default and verbose levels', () => {
     for (const level of [LogLevel.INFO, LogLevel.DEBUG]) {
       log.mockClear();
+      error.mockClear();
       logger.setLevel(level);
       logger.success('done');
       logger.step('working');
-      expect(log).toHaveBeenCalledTimes(2);
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('working'));
     }
   });
 
