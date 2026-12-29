@@ -60,7 +60,7 @@ export async function runSnapshotList(): Promise<void> {
   const snapshots = await listSnapshots(projectRoot);
 
   if (snapshots.length === 0) {
-    logger.info('No snapshots found. Create one with: envkit snapshot create [name]');
+    logger.output('No snapshots found. Create one with: envkit snapshot create [name]');
     return;
   }
 

@@ -30,6 +30,19 @@ describe('CLI output streams', () => {
     return spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', env });
   }
 
+  it('keeps empty and populated snapshot lists on stdout in quiet mode', () => {
+    const empty = run(['-q', 'snapshot', 'list']);
+    expect(empty.status).toBe(0);
+    expect(empty.stdout).toContain('No snapshots found');
+    expect(empty.stderr).toBe('');
+
+    expect(run(['snapshot', 'create', 'before-update']).status).toBe(0);
+    const populated = run(['-q', 'snapshot', 'list']);
+    expect(populated.status).toBe(0);
+    expect(populated.stdout).toContain('before-update');
+    expect(populated.stderr).toBe('');
+  });
+
   it('keeps the requested setup plan in quiet mode', () => {
     const result = run(['-q', 'setup', '--dry-run']);
     expect(result.status).toBe(0);
