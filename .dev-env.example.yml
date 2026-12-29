@@ -7,7 +7,8 @@ version: "1.0.0"
 
 dependencies:
   - type: npm
-    command: npm install
+    # Defaults to npm install. To override it, uncomment the next line.
+    # command: npm ci
     path: .
   # - type: pip
   #   command: pip install -r requirements.txt
