@@ -37,7 +37,7 @@ export const DatabaseSchema = z.object({
   password: z.string().optional(),
   database: z.string().optional(),
   migrations: z.array(z.object({
-    path: z.string(),
+    path: z.string().optional().default('.'),
     command: z.string(),
   })).optional(),
   seed: z.object({
