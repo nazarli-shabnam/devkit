@@ -150,6 +150,32 @@ describe('setup command', () => {
     expect(seedCall).toBeDefined();
   });
 
+  it('defaults omitted migration paths to the project root and respects explicit paths', async () => {
+    const root = await fs.realpath(tempDir);
+    const nested = path.join(root, 'scripts');
+    await fs.ensureDir(nested);
+    await fs.writeFile(
+      path.join(root, '.dev-env.yml'),
+      [
+        'name: m',
+        'databases:',
+        '  - type: sqlite',
+        '    migrations:',
+        '      - command: echo migrate',
+        '      - command: echo custom',
+        '        path: scripts',
+        '    seed:',
+        '      command: echo seed',
+      ].join('\n')
+    );
+    process.chdir(nested);
+
+    await runSetup({ skipDeps: true });
+
+    expect(execFn).toHaveBeenCalledWith('echo migrate', [], expect.objectContaining({ cwd: root }));
+    expect(execFn).toHaveBeenCalledWith('echo custom', [], expect.objectContaining({ cwd: nested }));
+  });
+
   it('runs seed in the configured seed path', async () => {
     await fs.ensureDir(path.join(tempDir, 'scripts'));
     await fs.writeFile(
