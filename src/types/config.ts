@@ -17,10 +17,28 @@ const countField = () => z.preprocess(numericString, z.number().int().min(0));
  */
 const versionField = () => z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string());
 
+const defaultCommands = {
+  npm: 'npm install',
+  yarn: 'yarn install',
+  pnpm: 'pnpm install',
+  pip: 'pip install -r requirements.txt',
+  pipenv: 'pipenv install',
+  poetry: 'poetry install',
+  cargo: 'cargo fetch',
+  go: 'go mod download',
+};
+
 export const DependencySchema = z.object({
   type: z.enum(['npm', 'yarn', 'pnpm', 'pip', 'pipenv', 'poetry', 'cargo', 'go', 'custom']),
-  command: z.string(),
+  command: z.string().optional(),
   path: z.string().optional().default('.'),
+}).transform((dep, ctx) => {
+  if (dep.command !== undefined) return { ...dep, command: dep.command };
+  if (dep.type === 'custom') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['command'], message: 'Required' });
+    return z.NEVER;
+  }
+  return { ...dep, command: defaultCommands[dep.type] };
 });
 
 export type Dependency = z.infer<typeof DependencySchema>;

@@ -10,6 +10,25 @@ import {
 
 describe('config schemas', () => {
   describe('DependencySchema', () => {
+    it.each([
+      ['npm', 'npm install'],
+      ['yarn', 'yarn install'],
+      ['pnpm', 'pnpm install'],
+      ['pip', 'pip install -r requirements.txt'],
+      ['pipenv', 'pipenv install'],
+      ['poetry', 'poetry install'],
+      ['cargo', 'cargo fetch'],
+      ['go', 'go mod download'],
+    ])('resolves the default for %s only when omitted', (type, command) => {
+      expect(DependencySchema.parse({ type }).command).toBe(command);
+      expect(DependencySchema.parse({ type, command: 'override' }).command).toBe('override');
+    });
+
+    it('requires a command for custom dependencies', () => {
+      expect(DependencySchema.safeParse({ type: 'custom' }).success).toBe(false);
+      expect(DependencySchema.parse({ type: 'custom', command: 'make' }).command).toBe('make');
+    });
+
     it('accepts valid dependency', () => {
       const dep = { type: 'npm', command: 'npm install', path: '.' };
       expect(DependencySchema.parse(dep)).toEqual(dep);

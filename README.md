@@ -54,7 +54,6 @@ name: my-app
 
 dependencies:
   - type: npm
-    command: npm install
 
 databases:
   - type: postgresql
@@ -66,6 +65,17 @@ databases:
 docker:
   enabled: true
 ```
+
+Omit `command` to use the default for a dependency. An explicit command always wins.
+Use `envkit setup --dry-run` to preview the resolved commands.
+
+| Type | Default command |
+| --- | --- |
+| npm, yarn, pnpm, pipenv, poetry | The package manager followed by `install` |
+| pip | `pip install -r requirements.txt` |
+| cargo | `cargo fetch` |
+| go | `go mod download` |
+| custom | An explicit `command` is required |
 
 ### Variables
 
