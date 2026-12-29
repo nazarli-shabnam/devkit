@@ -39,7 +39,9 @@ Run any command from your project root or any subfolder — envkit finds the pro
 | `envkit share export` / `import` | Share your setup with teammates — secrets are swapped for placeholders on export. Both accept `-o, --output <file>`; `import <file> --validate-only` checks a file without writing anything. |
 | `envkit path-setup` | Add envkit to your `PATH` so `envkit` works from any folder (alias `pathsetup`). Run it once if your shell can't find the command after installing. |
 
-Add `-v` for more detail or `-q` to print errors only — data you asked for, such as `snapshot list`, is still shown. Run `envkit <command> --help` anytime.
+Use `-v` for diagnostics on stderr. Requested output such as `setup --dry-run`, `generate --dry-run` and `snapshot list` stays on stdout, even with `-q`. Quiet mode hides progress but keeps errors, warnings that fail `validate --strict`, and output from child commands. Redirected streams have no ANSI colors. Set `NO_COLOR=1` to turn off colors in a terminal too.
+
+Run `envkit <command> --help` anytime.
 
 ### Where things are stored
 

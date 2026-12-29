@@ -42,7 +42,7 @@ async function runDependency(
   assertCommand(dep.command);
 
   if (dryRun) {
-    logger.info(`[dry-run] Would run in ${dep.path}: ${dep.command}`);
+    logger.output(`[dry-run] Would run in ${dep.path}: ${dep.command}`);
     return;
   }
 
@@ -62,7 +62,7 @@ export async function runSetup(options: SetupOptions = {}): Promise<void> {
   const env = config.env ?? {};
 
   if (dryRun) {
-    logger.info('Dry run: no commands will be executed.');
+    logger.output('Dry run: no commands will be executed.');
   }
 
   if (!skipDeps && config.dependencies && config.dependencies.length > 0) {
@@ -80,7 +80,7 @@ export async function runSetup(options: SetupOptions = {}): Promise<void> {
           const cwd = path.resolve(projectRoot, mig.path);
           assertCommand(mig.command);
           if (dryRun) {
-            logger.info(`[dry-run] Would run migration in ${mig.path}: ${mig.command}`);
+            logger.output(`[dry-run] Would run migration in ${mig.path}: ${mig.command}`);
           } else {
             logger.step(`Running migration in ${mig.path}...`);
             await runCommand(mig.command, cwd, env);
@@ -95,7 +95,7 @@ export async function runSetup(options: SetupOptions = {}): Promise<void> {
         logger.step(`Running seed (${db.type}) in ${seedPath}...`);
         await runCommand(db.seed.command, cwd, env);
       } else if (db.seed && dryRun) {
-        logger.info(`[dry-run] Would run seed in ${db.seed.path ?? '.'}: ${db.seed.command}`);
+        logger.output(`[dry-run] Would run seed in ${db.seed.path ?? '.'}: ${db.seed.command}`);
       }
     }
   } else if (skipDb) {

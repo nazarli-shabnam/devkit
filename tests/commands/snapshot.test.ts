@@ -112,10 +112,10 @@ describe('snapshot commands', () => {
 
       await runSnapshotList();
 
-      expect(logger.info).toHaveBeenCalledWith(
+      expect(logger.output).toHaveBeenCalledWith(
         expect.stringContaining('No snapshots found')
       );
-      expect(logger.info).toHaveBeenCalledWith(
+      expect(logger.output).toHaveBeenCalledWith(
         expect.stringContaining('envkit snapshot create')
       );
     });

@@ -27,6 +27,12 @@ class Logger {
     return this.level;
   }
 
+  private paint(text: string, color: string, stream: NodeJS.WriteStream = process.stderr): string {
+    return stream.isTTY && process.env.NO_COLOR === undefined
+      ? color + text + this.colors.reset
+      : text;
+  }
+
   private formatMessage(level: string, message: string, ...args: any[]): string {
     const timestamp = new Date().toISOString();
     const formattedArgs = args.map(arg => 
@@ -47,32 +53,32 @@ class Logger {
 
   debug(message: string, ...args: any[]): void {
     if (this.level <= LogLevel.DEBUG) {
-      console.debug(this.colors.cyan + this.formatMessage('DEBUG', message, ...args) + this.colors.reset);
+      console.error(this.paint(this.formatMessage('DEBUG', message, ...args), this.colors.cyan));
     }
   }
 
   info(message: string, ...args: any[]): void {
     if (this.level <= LogLevel.INFO) {
-      console.log(this.colors.green + this.formatMessage('INFO', message, ...args) + this.colors.reset);
+      console.error(this.paint(this.formatMessage('INFO', message, ...args), this.colors.green));
     }
   }
 
   warn(message: string, ...args: any[]): void {
     if (this.level <= LogLevel.WARN) {
-      console.warn(this.colors.yellow + this.formatMessage('WARN', message, ...args) + this.colors.reset);
+      console.warn(this.paint(this.formatMessage('WARN', message, ...args), this.colors.yellow));
     }
   }
 
   error(message: string, ...args: any[]): void {
     if (this.level <= LogLevel.ERROR) {
-      console.error(this.colors.red + this.formatMessage('ERROR', message, ...args) + this.colors.reset);
+      console.error(this.paint(this.formatMessage('ERROR', message, ...args), this.colors.red));
     }
   }
 
   /** Progress/result lines for people: shown at the default level and below, hidden by `--quiet`. */
   success(message: string): void {
     if (this.level > LogLevel.INFO) return;
-    console.log(this.colors.green + this.colors.bright + `✓ ${message}` + this.colors.reset);
+    console.log(this.paint(`✓ ${message}`, this.colors.green + this.colors.bright, process.stdout));
   }
 
   /**
@@ -85,7 +91,7 @@ class Logger {
 
   step(message: string): void {
     if (this.level > LogLevel.INFO) return;
-    console.log(this.colors.blue + `→ ${message}` + this.colors.reset);
+    console.error(this.paint(`→ ${message}`, this.colors.blue));
   }
 }
 
