@@ -47,7 +47,7 @@ Snapshots live in `.devkit/snapshots/<name>/` inside your project (the config as
 
 ## Configuration
 
-Everything lives in one `.dev-env.yml` at your project root. Keep secrets in a `.env` file and reference them with `${VAR_NAME}`:
+Everything lives in one `.dev-env.yml` at your project root. Use the `.yml` spelling: if `.dev-env.yaml` is found, envkit stops and asks you to resolve the filename instead of falling back to a parent configuration. Keep secrets in a `.env` file and reference them with `${VAR_NAME}`:
 
 ```yaml
 name: my-app
