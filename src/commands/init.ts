@@ -4,6 +4,7 @@ import * as yaml from 'js-yaml';
 import prompts from 'prompts';
 import { fileExists, readJson, writeFile } from '../utils/file-ops';
 import { logger } from '../utils/logger';
+import { assertSupportedConfigFilename } from '../core/config/config-filename';
 import { exitOnCancel, isInteractive as terminalAvailable } from '../utils/prompt';
 import {
   DevEnvConfig,
@@ -336,6 +337,7 @@ export async function runInit(projectRoot: string): Promise<void> {
     throw new Error('Not in an interactive terminal. Run `envkit init` in a terminal to create a config file.');
   }
 
+  await assertSupportedConfigFilename(projectRoot);
   const configPath = path.join(projectRoot, '.dev-env.yml');
   if (await fileExists(configPath)) {
     const overwrite = await prompts(

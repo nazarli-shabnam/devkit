@@ -9,6 +9,7 @@ import { DevEnvConfig, DevEnvConfigSchema } from '../../types/config';
 import { resolvePath } from '../../utils/platform';
 import { runInit } from '../../commands/init';
 import { findUnknownKeys, formatUnknownKey } from './unknown-keys';
+import { assertSupportedConfigFilename } from './config-filename';
 
 export async function loadEnvFile(projectRoot: string): Promise<void> {
   const envPath = path.join(projectRoot, '.env');
@@ -116,11 +117,13 @@ export function findUnresolvedVars(rawConfig: any): string[] {
  * Used to tell secrets that come from ${VAR} apart from literals typed into the file.
  */
 export async function loadRawConfig(projectRoot: string = process.cwd()): Promise<unknown> {
+  await assertSupportedConfigFilename(projectRoot);
   const content = await readFile(path.join(projectRoot, '.dev-env.yml'));
   return yaml.load(content, { schema: yaml.DEFAULT_SCHEMA });
 }
 
 export async function loadConfig(projectRoot: string = process.cwd()): Promise<DevEnvConfig> {
+  await assertSupportedConfigFilename(projectRoot);
   const configPath = path.join(projectRoot, '.dev-env.yml');
   
   if (!(await fileExists(configPath))) {
@@ -196,6 +199,7 @@ export async function loadConfigOrPromptInit(
   projectRoot: string = process.cwd(),
   options: LoadOrInitOptions = {}
 ): Promise<DevEnvConfig> {
+  await assertSupportedConfigFilename(projectRoot);
   const configPath = path.join(projectRoot, '.dev-env.yml');
   const exists = await fileExists(configPath);
   if (exists) return loadConfig(projectRoot);
@@ -269,12 +273,14 @@ function* ancestors(start: string): Generator<string> {
  * Find the project root for a command run from `startPath`.
  *
  * An existing `.dev-env.yml` anywhere up the tree wins, so in a monorepo a sub-package's own
- * `package.json` does not hide the repo-level config. Only when no config exists in any ancestor
+ * `package.json` does not hide the repo-level config. Stop if an unsupported `.dev-env.yaml` is
+ * encountered rather than falling back to an ancestor. Only when no config exists in any ancestor
  * does the nearest project marker (package.json, requirements.txt, ...) decide, which is where
  * `envkit init` will create one.
  */
 export async function findProjectRoot(startPath: string = process.cwd()): Promise<string> {
   for (const dir of ancestors(startPath)) {
+    await assertSupportedConfigFilename(dir);
     if (await fileExists(path.join(dir, '.dev-env.yml'))) {
       return dir;
     }
