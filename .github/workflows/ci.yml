@@ -22,7 +22,22 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
+
+      # Pack before the explicit build so the prepare lifecycle must produce dist/.
+      - name: Package smoke test
+        run: |
+          temp_dir=$(mktemp -d)
+          trap 'rm -rf "$temp_dir"' EXIT
+          npm pack --json --pack-destination "$temp_dir" > "$temp_dir/pack.json"
+          tarball=$(node -e 'const p = require(process.argv[1])[0]; const files = p.files.map(f => f.path); for (const f of ["dist/cli/index.js", "dist/utils/load-execa.js", "templates/docker-compose.hbs"]) { if (!files.includes(f)) throw new Error("Missing from package: " + f); } console.log(p.filename)' "$temp_dir/pack.json")
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$temp_dir/install" "$temp_dir/$tarball"
+          cli="$temp_dir/install/node_modules/.bin/envkit"
+          "$cli" --version
+          mkdir "$temp_dir/project"
+          printf '%s\n' 'name: package-smoke' 'databases:' '  - type: redis' '    version: "7"' > "$temp_dir/project/.dev-env.yml"
+          cd "$temp_dir/project"
+          "$cli" generate --dry-run
 
       - name: Lint
         run: npm run lint
