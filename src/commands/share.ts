@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'util';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
 import { findProjectRoot, loadConfigOrPromptInit, loadRawConfig, loadEnvFile } from '../core/config/loader';
@@ -201,7 +202,30 @@ export function restoreReferences(resolved: unknown, raw: unknown): unknown {
   return typeof raw === 'string' && raw.includes('${') ? raw : resolved;
 }
 
+function checkSharedExport(content: string, expected: string): void {
+  const actual = yaml.load(content);
+  if (!actual || typeof actual !== 'object' || Array.isArray(actual)) {
+    throw new Error('Expected a shared configuration mapping');
+  }
+  // Compare serialized data, ignoring comments, mapping order and omitted undefined fields.
+  const fresh = yaml.load(expected) as Record<string, unknown>;
+  const saved = actual as Record<string, unknown>;
+  const keys = new Set([...Object.keys(fresh), ...Object.keys(saved)]);
+  const differences = [...keys].filter(key => !isDeepStrictEqual(fresh[key], saved[key])).sort();
+  if (differences.length) {
+    // Do not echo arbitrary content from a malformed shared file.
+    const labels = differences.map(key =>
+      Object.prototype.hasOwnProperty.call(DevEnvConfigSchema.shape, key) ? key : '<unknown key>'
+    );
+    logger.error(`Shared export differs at keys: ${labels.join(', ')}`);
+    process.exitCode = 1;
+  } else {
+    logger.success('Shared export is up to date.');
+  }
+}
+
 export interface ShareExportOptions {
+  check?: boolean;
   output?: string;
   /** Overwrite an existing file that envkit did not generate. */
   force?: boolean;
@@ -210,7 +234,7 @@ export interface ShareExportOptions {
 export async function runShareExport(options: ShareExportOptions = {}): Promise<void> {
   const projectRoot = await findProjectRoot(process.cwd());
   // The validated config decides which keys exist (unknown keys are dropped by the schema)...
-  const config = await loadConfigOrPromptInit(projectRoot);
+  const config = await loadConfigOrPromptInit(projectRoot, { offerInit: !options.check });
   // ...but string values go back to what the file says, so a ${VAR} reference stays a reference
   // and a secret used anywhere (commands, health checks, hosts, ...) is never baked in as its value.
   const withReferences = restoreReferences(config, await loadRawConfig(projectRoot)) as DevEnvConfig;
@@ -219,6 +243,15 @@ export async function runShareExport(options: ShareExportOptions = {}): Promise<
   const yamlContent = generatedHeader('envkit share export') + yaml.dump(sanitized, { lineWidth: -1 });
 
   const outPath = resolveOutputPath(options.output, 'dev-env.shared.yml', projectRoot);
+  if (options.check) {
+    if (!(await fileExists(outPath))) {
+      logger.error('Shared export is missing.');
+      process.exitCode = 1;
+      return;
+    }
+    checkSharedExport(await readFile(outPath), yamlContent);
+    return;
+  }
   if (!(await confirmOverwrite(outPath, { force: options.force, displayName: displayPath(outPath), regenerable: true }))) {
     logger.info('Cancelled. The existing file was left unchanged.');
     return;
